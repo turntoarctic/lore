@@ -25,9 +25,6 @@ class Settings(BaseSettings):
     chunk_overlap: int = 100
     database_url: str = "sqlite+aiosqlite:///./lore.db"
     max_agent_iterations: int = 8
-    # 内置默认账户(启动播种用);两者都非空才播种,代码不携带默认值。
-    default_username: str = ""
-    default_password: str = ""
 
 
 @lru_cache

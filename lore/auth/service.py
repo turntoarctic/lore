@@ -3,36 +3,13 @@
 import hashlib
 import hmac
 import secrets
-import uuid
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lore.core.config import Settings
 from lore.db.models import AuthSession, User, utcnow
 
 _ROUNDS = 100_000
-
-
-async def ensure_default_user(session: AsyncSession, *, settings: Settings) -> None:
-    """启动时按 LORE_DEFAULT_USERNAME/PASSWORD 播种默认账户(幂等;未配置则跳过)。"""
-    if not settings.default_username or not settings.default_password:
-        return
-    existing = (
-        await session.execute(
-            select(User).where(User.username == settings.default_username)
-        )
-    ).scalar_one_or_none()
-    if existing is None:
-        session.add(
-            User(
-                id=str(uuid.uuid4()),
-                username=settings.default_username,
-                password_hash=hash_password(settings.default_password),
-                created_at=utcnow(),
-            )
-        )
-        await session.commit()
 
 
 def hash_password(raw: str) -> str:
