@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # Rebuild the in-memory index from persisted documents so uploads survive restarts.
     async with session_factory() as session:
         await ensure_default_workspace(session)
-        await ensure_default_user(session)
+        await ensure_default_user(session, settings=settings)
         documents = (await session.execute(select(Document))).scalars().all()
     for doc in documents:
         await ingest_document(

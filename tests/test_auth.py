@@ -86,14 +86,16 @@ async def test_password_hash_roundtrip() -> None:
 
 async def test_ensure_default_user_idempotent_and_loginable(app, client) -> None:
     from lore.auth.service import ensure_default_user
+    from lore.core.config import Settings
 
+    settings = Settings(default_username="user@example.com", default_password="dev-secret")
     async with app.state.session_factory() as session:
-        await ensure_default_user(session)
-        await ensure_default_user(session)  # 幂等:第二次不重建
+        await ensure_default_user(session, settings=settings)
+        await ensure_default_user(session, settings=settings)  # 幂等:第二次不重建
 
     resp = await client.post(
         "/api/auth/login",
-        json={"username": "user@example.com", "password": "12345678"},
+        json={"username": settings.default_username, "password": settings.default_password},
     )
     assert resp.status_code == 200
     assert resp.json()["user"]["username"] == "user@example.com"

@@ -8,26 +8,27 @@ import uuid
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from lore.core.config import Settings
 from lore.db.models import AuthSession, User, utcnow
 
 _ROUNDS = 100_000
 
-# 内置默认账户:开发/演示用,登录页输入框预填同一组值;注册开放后可移除。
-_DEFAULT_USERNAME = "user@example.com"
-_DEFAULT_PASSWORD = "12345678"
 
-
-async def ensure_default_user(session: AsyncSession) -> None:
-    """启动时保证默认账户存在(幂等,重复调用不重建)。"""
+async def ensure_default_user(session: AsyncSession, *, settings: Settings) -> None:
+    """启动时按 LORE_DEFAULT_USERNAME/PASSWORD 播种默认账户(幂等;未配置则跳过)。"""
+    if not settings.default_username or not settings.default_password:
+        return
     existing = (
-        await session.execute(select(User).where(User.username == _DEFAULT_USERNAME))
+        await session.execute(
+            select(User).where(User.username == settings.default_username)
+        )
     ).scalar_one_or_none()
     if existing is None:
         session.add(
             User(
                 id=str(uuid.uuid4()),
-                username=_DEFAULT_USERNAME,
-                password_hash=hash_password(_DEFAULT_PASSWORD),
+                username=settings.default_username,
+                password_hash=hash_password(settings.default_password),
                 created_at=utcnow(),
             )
         )
