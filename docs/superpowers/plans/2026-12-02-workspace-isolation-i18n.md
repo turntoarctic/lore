@@ -45,12 +45,24 @@
 - [ ] **Step 2:** KnowledgePage 的表格/按钮/上传输入、ChatPage 的按钮/输入框换成对应 shadcn 组件(样式类尽量沿用现有暗色基调,不强求像素级一致)
 - [ ] **Step 3:** `pnpm build` 通过 → 检查点
 
+### Task 0.5: 前端目录重构(features/ → pages/,用户裁决插入)
+
+**Files:**
+- Create: `web/src/pages/chat/`(ChatPage.tsx + api.ts)、`web/src/pages/knowledge/`(KnowledgePage.tsx + api.ts)、`web/src/lib/sse.ts`(streamSse + researchStream,尚无 research 页面,属共享)
+- Delete: `web/src/features/`(全部内容迁走)
+- Modify: `web/src/App.tsx`、`web/src/main.tsx`(若有引用)
+
+**Interfaces:**
+- Produces: 页面私有(api.ts/组件/类型)住 `pages/<页名>/`;跨页共享(sse、contracts、lib、ui)留全局。规则:**只有当前页面用得着的东西才进页面文件夹**;`chatStream` 留 `pages/chat/api.ts`,`streamSse`/`researchStream` 迁 `lib/sse.ts`(research 页面归来时建 `pages/research/` 再收编)
+
+- [ ] **Step 1:** `git mv` 迁移 + import 路径更新 → **Step 2:** `pnpm build` 通过 → **Step 3:** 检查点提交
+
 ### Task 1: 前端 i18n(zh/en)
 
 **Files:**
 - Modify: `web/package.json`(加依赖)
 - Create: `web/src/i18n.ts`
-- Modify: `web/src/main.tsx`、`web/src/App.tsx`、`web/src/features/chat/ChatPage.tsx`、`web/src/features/knowledge/KnowledgePage.tsx`、`web/src/features/knowledge/api.ts`(如有用户可见文案)
+- Modify: `web/src/main.tsx`、`web/src/App.tsx`、`web/src/pages/chat/ChatPage.tsx`、`web/src/pages/knowledge/KnowledgePage.tsx`、`web/src/pages/knowledge/api.ts`(如有用户可见文案)
 
 **Interfaces:**
 - Produces: `src/i18n.ts` 导出已初始化的 i18n 实例;两语言资源对象 `as const` 且形状完全一致(缺键 = tsc 报错);命名空间平铺:`app.tabs.chat`、`app.tabs.knowledge`、`chat.*`、`knowledge.*`、`workspace.*`(Task 7 用);localStorage key `lore-lang`,默认 `zh-CN`
@@ -88,6 +100,41 @@ async def test_legacy_db_gets_column_and_backfill(tmp_path):
 - [ ] **Step 2: 跑测试确认失败**(路由不存在/函数不存在)
 - [ ] **Step 3: 实现模型与两个函数**(`ensure_workspace_columns` 里 SQLite `ALTER TABLE` 即可,列先 nullable、回填后由模型约束约束新写入;代码一行注释:`shortcut: SQLite ADD COLUMN 无法补 NOT NULL,靠回填+新写入保证,重建表时收紧`)
 - [ ] **Step 4: 跑测试确认通过** `uv run pytest tests/test_workspaces.py -v`(本任务阶段 `/api/workspaces` 路由未建,第一个测试先标 `@pytest.mark.skip("router in task 6")`,第二个纯函数测试必须过)
+
+### Task 2.5: Auth 后端骨架(登录可用,注册留接口未开放;用户裁决插入)
+
+**Files:**
+- Modify: `lore/db/models.py`(User、AuthSession)
+- Create: `lore/auth/__init__.py`、`lore/auth/service.py`(hash/verify/login/logout)、`lore/api/routers/auth.py`、`lore/api/contracts/auth.py`
+- Modify: `lore/api/__init__.py`(注册路由)、`lore/api/contracts/__init__.py`
+- Test: `tests/test_auth.py`
+
+**Interfaces:**
+- Models: `User`(__tablename__="users":id String36 pk、username String64 unique index、password_hash String256、created_at)、`AuthSession`(__tablename__="auth_sessions":token String64 pk、user_id FK users.id index、created_at)
+- `hash_password(raw) -> str` / `verify_password(raw, stored) -> bool`:stdlib `hashlib.pbkdf2_hmac("sha256", 100_000 轮)`,存储格式 `salt$hash`(secrets.token_hex(16) 盐)
+- 路由: `POST /api/auth/register {username,password}` → **403** `{"detail":"registration not open yet"}`(入口保留,未开放);`POST /api/auth/login {username,password}` → 200 `LoginResponse{token, user:{id,username}}` / 401 `{"detail":"invalid credentials"}`;`POST /api/auth/logout`(Bearer)→ 204(删 session 行);`GET /api/auth/me`(Bearer)→ `AuthUser` / 401
+- Contracts: `LoginRequest{username,password}`、`AuthUser{id,username}`、`LoginResponse{token,user}`;同步 `web/src/contracts/index.ts`
+- 零新后端依赖(哈希用 stdlib hashlib/secrets)
+
+- [ ] **Step 1: 写失败测试** `tests/test_auth.py`:register→403;未知用户登录→401;错密码→401;直接在 DB 造用户(用 hash_password)后登录→200 且 token/user 正确;带 token 访问 me→200,无 token→401;logout→204 且再 me→401;hash/verify 往返单测
+- [ ] **Step 2: 跑红** → **Step 3: 实现**(login 时序比较用 `hmac.compare_digest`)→ **Step 4: `uv run pytest tests/test_auth.py -v` 绿;全量 `uv run pytest -q` 回归** → **Step 5: 同步 web/src/contracts 三型** → **Step 6: `pnpm build`** → **Step 7: 提交**
+
+### Task 2.6: 默认布局壳(侧边栏 + 工作台 + 登录/注册页;用户裁决插入)
+
+**Files:**
+- Create: `web/src/pages/auth/{LoginPage.tsx,RegisterPage.tsx,api.ts}`、`web/src/lib/auth.ts`(getToken/setToken/clearToken,localStorage "lore-token";login/logout/fetchMe)、`web/src/components/Sidebar.tsx`
+- Modify: `web/src/App.tsx`(重构为布局壳)、`web/src/i18n.ts`(auth.*、nav.* 键,ZH/EN 同形)
+- Test: 无前端测试框架,验收 = `pnpm build` + 手动脚本
+
+**Interfaces:**
+- 路由:**状态切换,不引 react-router**(Global Constraints 依赖白名单不含它):App 持 `view: "console" | "login" | "register"`;挂载时有 token 则 GET me 验证(失败清 token 回 login)
+- 未登录 → LoginPage;登录成功 → console。console 布局:**左侧 Sidebar(w-56,含品牌名、导航 聊天/知识库、底部 用户名 + 退出登录 + 语言切换——从 header 迁入)**,右侧 `<main>` 渲染当前页(现有 ChatPage/KnowledgePage tab 逻辑移入侧边栏导航)
+- RegisterPage:表单齐全但提交按钮 disabled + 提示 `auth.registerDisabled`("注册暂未开放"/"Registration is not open yet")
+- `lib/auth.ts`:login(username,password) → {token,user};logout();fetchMe()
+- **shadcn blocks 复用(用户裁决):能复用官方 block 就复用**——LoginPage 参考官方 login block(login-01 等),Sidebar 参考官方 sidebar block 结构;块源码从官方 registry 拿(首选 `pnpm dlx shadcn@latest add`,CLI 不行则按官方源码手工拷),适配到现有五原语与暗色基调,不引新依赖、不强求像素还原
+- Sidebar props:当前页、导航回调、user、onLogout、语言切换
+
+- [ ] **Step 1: lib/auth.ts + pages/auth/api.ts** → **Step 2: LoginPage + RegisterPage(shadcn 组件)** → **Step 3: Sidebar + App 布局壳重构** → **Step 4: i18n 键 ZH/EN 同形** → **Step 5: `pnpm build` 通过** → **Step 6: 手动验证脚本**:登录 → 工作台;未登录直接访问 → login;注册页按钮 disabled;退出 → login → **Step 7: 提交**
 
 ### Task 3: 检索隔离(Chunk/协议/向量库/pipeline/工具)
 
@@ -167,8 +214,8 @@ async def test_retrieve_respects_workspace(store, embedder):
 ### Task 7: 前端工作区切换器 + API 改造
 
 **Files:**
-- Create: `web/src/features/workspaces/api.ts`
-- Modify: `web/src/App.tsx`、`web/src/features/chat/{api.ts,ChatPage.tsx}`、`web/src/features/knowledge/{api.ts,KnowledgePage.tsx}`、`web/src/contracts/index.ts`(Task 6 已加类型)
+- Create: `web/src/lib/workspaces.ts`(listWorkspaces/createWorkspace,跨页共享)、`web/src/components/WorkspaceSwitcher.tsx`
+- Modify: `web/src/App.tsx`、`web/src/pages/chat/{api.ts,ChatPage.tsx}`、`web/src/pages/knowledge/{api.ts,KnowledgePage.tsx}`、`web/src/contracts/index.ts`(Task 6 已加类型)
 
 **Interfaces:**
 - Consumes: Task 6 的路由;Task 1 的 `workspace.*` i18n 命名空间
