@@ -12,6 +12,7 @@ from lore.agents.runner import build_agent
 from lore.core.config import Settings
 from lore.core.llm import LLMProvider
 from lore.db.models import Conversation, Message, utcnow
+from lore.db.session import ensure_default_workspace
 from lore.rag.embeddings import EmbeddingProvider
 from lore.rag.pipeline import retrieve
 from lore.rag.vectorstore import VectorStore
@@ -101,7 +102,10 @@ async def _get_or_create_conversation(
         existing = await session.get(Conversation, conversation_id)
         if existing is not None:
             return existing
-    conversation = Conversation(id=str(uuid.uuid4()), created_at=utcnow())
+    ws = await ensure_default_workspace(session)  # workspace 路由改造前,一律归默认区
+    conversation = Conversation(
+        id=str(uuid.uuid4()), created_at=utcnow(), workspace_id=ws.id
+    )
     session.add(conversation)
     return conversation
 

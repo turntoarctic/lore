@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lore.core.config import Settings
+from lore.db.session import ensure_default_workspace
 from lore.db.models import Document, utcnow
 from lore.rag.embeddings import EmbeddingProvider
 from lore.rag.pipeline import ingest_document
@@ -21,12 +22,14 @@ async def upload_document(
     filename: str,
     content: str,
 ) -> Document:
+    ws = await ensure_default_workspace(session)  # workspace 路由改造前,一律归默认区
     doc = Document(
         id=str(uuid.uuid4()),
         filename=filename,
         content=content,
         chunk_count=0,
         created_at=utcnow(),
+        workspace_id=ws.id,
     )
     session.add(doc)
     await session.flush()  # assign row before ingest so id is stable
