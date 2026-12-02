@@ -23,6 +23,7 @@ async def ingest_document(
     store: VectorStore,
     embedder: EmbeddingProvider,
     doc_id: str,
+    workspace_id: str,
     filename: str,
     content: str,
     chunk_size: int = 800,
@@ -38,6 +39,7 @@ async def ingest_document(
             Chunk(
                 id=str(uuid.uuid4()),
                 doc_id=doc_id,
+                workspace_id=workspace_id,
                 filename=filename,
                 index=index,
                 text=text,
@@ -54,6 +56,7 @@ async def retrieve(
     embedder: EmbeddingProvider,
     query: str,
     k: int = 4,
+    workspace_id: str | None = None,
 ) -> list[Hit]:
     """Embed the query and return the top-k matching chunks as Hits."""
     if not query.strip():
@@ -66,5 +69,5 @@ async def retrieve(
             score=round(score, 4),
             snippet=chunk.text[:_SNIPPET_MAX_CHARS],
         )
-        for chunk, score in store.search(query_vector, k)
+        for chunk, score in store.search(query_vector, k, workspace_id)
     ]

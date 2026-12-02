@@ -27,8 +27,10 @@ def build_research_agent(
     store: VectorStore,
     embedder: EmbeddingProvider,
     settings: Settings,
+    *,
+    workspace_id: str,
 ) -> Agent:
-    tools: list[Tool] = [build_rag_search_tool(store, embedder, settings)]
+    tools: list[Tool] = [build_rag_search_tool(store, embedder, settings, workspace_id)]
     return Agent(
         name="research",
         system_prompt=SYSTEM_PROMPT,

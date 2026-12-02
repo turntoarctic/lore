@@ -41,6 +41,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             store=store,
             embedder=embedder,
             doc_id=doc.id,
+            workspace_id=doc.workspace_id,
             filename=doc.filename,
             content=doc.content,
             chunk_size=settings.chunk_size,

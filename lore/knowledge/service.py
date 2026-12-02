@@ -37,6 +37,7 @@ async def upload_document(
         store=store,
         embedder=embedder,
         doc_id=doc.id,
+        workspace_id=ws.id,
         filename=filename,
         content=content,
         chunk_size=settings.chunk_size,

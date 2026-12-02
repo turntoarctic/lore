@@ -32,10 +32,16 @@ async def stream_chat(
     use_rag: bool,
 ) -> AsyncIterator[dict[str, Any]]:
     """Yield SSE-ready event dicts; the route only serializes them."""
-    agent: Agent = build_agent("chat", provider=provider, store=store, embedder=embedder, settings=settings)
-
     async with session_factory() as session:
         conversation = await _get_or_create_conversation(session, conversation_id)
+        agent: Agent = build_agent(
+            "chat",
+            provider=provider,
+            store=store,
+            embedder=embedder,
+            settings=settings,
+            workspace_id=conversation.workspace_id,
+        )
         session.add(
             Message(
                 id=str(uuid.uuid4()),
@@ -49,7 +55,7 @@ async def stream_chat(
 
         system = agent.system_prompt
         if use_rag:
-            hits = await retrieve(store, embedder, message, settings.vector_top_k)
+            hits = await retrieve(store, embedder, message, settings.vector_top_k, workspace_id=conversation.workspace_id)
             yield {
                 "type": "citations",
                 "sources": [
