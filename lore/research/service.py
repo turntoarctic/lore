@@ -22,6 +22,7 @@ async def stream_research(
     provider: LLMProvider,
     store: VectorStore,
     embedder: EmbeddingProvider,
+    workspace_id: str,
     question: str,
 ) -> AsyncIterator[dict[str, Any]]:
     """Yield SSE-ready event dicts for one research run."""
@@ -31,7 +32,7 @@ async def stream_research(
         store=store,
         embedder=embedder,
         settings=settings,
-        workspace_id="",  # 暂无 workspace 上下文,先 fail-closed;Task 5 接入真值
+        workspace_id=workspace_id,
     )
     message_id = str(uuid.uuid4())
 

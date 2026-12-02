@@ -12,7 +12,6 @@ from lore.agents.runner import build_agent
 from lore.core.config import Settings
 from lore.core.llm import LLMProvider
 from lore.db.models import Conversation, Message, utcnow
-from lore.db.session import ensure_default_workspace
 from lore.rag.embeddings import EmbeddingProvider
 from lore.rag.pipeline import retrieve
 from lore.rag.vectorstore import VectorStore
@@ -27,13 +26,14 @@ async def stream_chat(
     provider: LLMProvider,
     store: VectorStore,
     embedder: EmbeddingProvider,
+    workspace_id: str,
     message: str,
     conversation_id: str | None,
     use_rag: bool,
 ) -> AsyncIterator[dict[str, Any]]:
     """Yield SSE-ready event dicts; the route only serializes them."""
     async with session_factory() as session:
-        conversation = await _get_or_create_conversation(session, conversation_id)
+        conversation = await _get_or_create_conversation(session, conversation_id, workspace_id)
         agent: Agent = build_agent(
             "chat",
             provider=provider,
@@ -102,15 +102,15 @@ async def stream_chat(
 
 
 async def _get_or_create_conversation(
-    session: AsyncSession, conversation_id: str | None
+    session: AsyncSession, conversation_id: str | None, workspace_id: str
 ) -> Conversation:
     if conversation_id:
         existing = await session.get(Conversation, conversation_id)
-        if existing is not None:
+        # 查不到或不属于当前区 → 一律静默新建当前区会话,绝不跨区续聊
+        if existing is not None and existing.workspace_id == workspace_id:
             return existing
-    ws = await ensure_default_workspace(session)  # workspace 路由改造前,一律归默认区
     conversation = Conversation(
-        id=str(uuid.uuid4()), created_at=utcnow(), workspace_id=ws.id
+        id=str(uuid.uuid4()), created_at=utcnow(), workspace_id=workspace_id
     )
     session.add(conversation)
     return conversation
