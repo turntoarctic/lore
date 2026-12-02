@@ -22,8 +22,9 @@ interface Props {
 
 export default function LoginPage({ onLogin, onSwitchRegister }: Props) {
   const { t } = useTranslation();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  // 默认账户预填,与后端 ensure_default_user 同值
+  const [username, setUsername] = useState("user@example.com");
+  const [password, setPassword] = useState("12345678");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
