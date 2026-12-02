@@ -1,6 +1,6 @@
 import { useState } from "react";
-import ChatPage from "./features/chat/ChatPage";
-import KnowledgePage from "./features/knowledge/KnowledgePage";
+import ChatPage from "./pages/chat/ChatPage";
+import KnowledgePage from "./pages/knowledge/KnowledgePage";
 
 type Tab = "chat" | "knowledge";
 
