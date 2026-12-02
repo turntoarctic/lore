@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { chatStream } from "./api";
@@ -22,6 +23,7 @@ let nextId = 0;
 const newId = () => `msg-${++nextId}`;
 
 export default function ChatPage() {
+  const { t } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [useRag, setUseRag] = useState(false);
@@ -92,7 +94,7 @@ export default function ChatPage() {
       <div className="min-h-[60vh] max-h-[70vh] space-y-4 overflow-y-auto rounded-xl border border-gray-800 bg-gray-900/40 p-4">
         {messages.length === 0 && (
           <div className="flex h-full items-center justify-center py-24 text-gray-500">
-            开始你的第一条消息
+            {t("chat.empty")}
           </div>
         )}
         {messages.map((m) => (
@@ -108,21 +110,23 @@ export default function ChatPage() {
               }`}
             >
               {m.role === "assistant" &&
-                m.tools.map((t, i) => (
+                m.tools.map((step, i) => (
                   <div
                     key={i}
                     className="mb-2 rounded-lg bg-gray-900/70 px-2 py-1 text-xs text-gray-400"
                   >
-                    <span className="text-amber-400">调用工具 {t.name}</span>
-                    {t.result !== undefined && (
+                    <span className="text-amber-400">{t("chat.tool_call", { name: step.name })}</span>
+                    {step.result !== undefined && (
                       <span className="ml-2 break-all">
-                        {t.result.length > 120 ? `${t.result.slice(0, 120)}…` : t.result}
+                        {step.result.length > 120
+                          ? `${step.result.slice(0, 120)}…`
+                          : step.result}
                       </span>
                     )}
                   </div>
                 ))}
               {m.role === "assistant" && m.content === "" && streaming && (
-                <span className="animate-pulse text-gray-500">正在思考…</span>
+                <span className="animate-pulse text-gray-500">{t("chat.thinking")}</span>
               )}
               <div className="whitespace-pre-wrap break-words">{m.content}</div>
               {m.role === "assistant" && m.citations.length > 0 && (
@@ -157,12 +161,12 @@ export default function ChatPage() {
             onChange={(e) => setUseRag(e.target.checked)}
             className="accent-blue-500"
           />
-          知识库检索
+          {t("chat.use_rag")}
         </label>
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="输入消息，回车发送…"
+          placeholder={t("chat.input_placeholder")}
           className="min-w-0 flex-1 border-gray-700 focus-visible:border-blue-500"
         />
         {streaming ? (
@@ -172,7 +176,7 @@ export default function ChatPage() {
             variant="destructive"
             className="shrink-0"
           >
-            停止
+            {t("chat.stop")}
           </Button>
         ) : (
           <Button
@@ -180,7 +184,7 @@ export default function ChatPage() {
             disabled={!input.trim()}
             className="shrink-0 bg-blue-600 text-white hover:bg-blue-500"
           >
-            发送
+            {t("chat.send")}
           </Button>
         )}
       </form>

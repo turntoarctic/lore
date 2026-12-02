@@ -1,4 +1,5 @@
 /** Knowledge feature API：文档上传/列表/删除。 */
+import i18n from "../../i18n";
 import type { DocumentInfo, DocumentList, UploadResult } from "../../contracts";
 import { BASE, check } from "../../lib/api-client";
 
@@ -20,5 +21,5 @@ export async function listDocuments(): Promise<DocumentInfo[]> {
 /** 删除文档（204，无响应体） */
 export async function deleteDocument(id: string): Promise<void> {
   const res = await fetch(`${BASE}/documents/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error(`请求失败: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(i18n.t("knowledge.request_failed", { status: res.status }));
 }

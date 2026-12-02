@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -13,6 +14,7 @@ import { deleteDocument, listDocuments, uploadDocument } from "./api";
 import type { DocumentInfo } from "../../contracts";
 
 export default function KnowledgePage() {
+  const { t, i18n } = useTranslation();
   const [docs, setDocs] = useState<DocumentInfo[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -80,7 +82,7 @@ export default function KnowledgePage() {
           disabled={!file || busy}
           className="shrink-0 bg-blue-600 text-white hover:bg-blue-500"
         >
-          {busy ? "处理中…" : "上传"}
+          {busy ? t("knowledge.processing") : t("knowledge.upload")}
         </Button>
       </div>
 
@@ -88,9 +90,9 @@ export default function KnowledgePage() {
         <Table className="text-sm">
           <TableHeader>
             <TableRow className="border-gray-800 text-left text-gray-400 hover:bg-transparent">
-              <TableHead className="py-3 text-gray-400">文件名</TableHead>
-              <TableHead className="py-3 text-gray-400">分块数</TableHead>
-              <TableHead className="py-3 text-gray-400">上传时间</TableHead>
+              <TableHead className="py-3 text-gray-400">{t("knowledge.col.filename")}</TableHead>
+              <TableHead className="py-3 text-gray-400">{t("knowledge.col.chunks")}</TableHead>
+              <TableHead className="py-3 text-gray-400">{t("knowledge.col.uploaded_at")}</TableHead>
               <TableHead className="py-3" />
             </TableRow>
           </TableHeader>
@@ -102,7 +104,7 @@ export default function KnowledgePage() {
                 </TableCell>
                 <TableCell>{d.chunk_count}</TableCell>
                 <TableCell className="text-gray-400">
-                  {new Date(d.created_at).toLocaleString("zh-CN")}
+                  {new Date(d.created_at).toLocaleString(i18n.language)}
                 </TableCell>
                 <TableCell className="text-right">
                   <Button
@@ -112,7 +114,7 @@ export default function KnowledgePage() {
                     size="sm"
                     className="text-xs text-red-400 hover:bg-red-950 hover:text-red-300"
                   >
-                    删除
+                    {t("knowledge.delete")}
                   </Button>
                 </TableCell>
               </TableRow>
@@ -123,7 +125,7 @@ export default function KnowledgePage() {
                   colSpan={4}
                   className="py-8 text-center whitespace-normal text-gray-500"
                 >
-                  暂无文档，请上传第一个文件
+                  {t("knowledge.empty")}
                 </TableCell>
               </TableRow>
             )}
