@@ -1,14 +1,9 @@
-# Python
+.venv/
 __pycache__/
 *.pyc
-.venv/
 .pytest_cache/
-*.db
-
-# Node
-node_modules/
-frontend/dist/
-
-# Env & misc
 .env
-.DS_Store
+lore.db
+node_modules/
+dist/
+web/dist/
