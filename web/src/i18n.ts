@@ -2,8 +2,8 @@
 import i18next from "i18next";
 
 const ZH = {
-  "app.tabs.chat": "聊天",
-  "app.tabs.knowledge": "知识库",
+  "nav.chat": "聊天",
+  "nav.knowledge": "知识库",
   "chat.empty": "开始你的第一条消息",
   "chat.tool_call": "调用工具 {{name}}",
   "chat.thinking": "正在思考…",
@@ -21,12 +21,24 @@ const ZH = {
   "knowledge.request_failed": "请求失败: HTTP {{status}}",
   "workspace.switch": "切换工作区",
   "workspace.new": "新建工作区",
+  "auth.login": "登录",
+  "auth.loginDesc": "输入用户名和密码以继续",
+  "auth.loginSubmit": "登录",
+  "auth.loginFailed": "登录失败，请检查用户名和密码",
+  "auth.register": "注册",
+  "auth.registerDesc": "创建账户以使用 Lore",
+  "auth.registerDisabled": "注册暂未开放",
+  "auth.username": "用户名",
+  "auth.password": "密码",
+  "auth.logout": "退出登录",
+  "auth.noAccount": "还没有账户？",
+  "auth.haveAccount": "已有账户？",
 } as const;
 
 // 形状必须与 ZH 完全一致:缺键/多键都会在此报错
 const EN = {
-  "app.tabs.chat": "Chat",
-  "app.tabs.knowledge": "Knowledge",
+  "nav.chat": "Chat",
+  "nav.knowledge": "Knowledge",
   "chat.empty": "Start your first message",
   "chat.tool_call": "Calling tool {{name}}",
   "chat.thinking": "Thinking…",
@@ -44,6 +56,18 @@ const EN = {
   "knowledge.request_failed": "Request failed: HTTP {{status}}",
   "workspace.switch": "Switch workspace",
   "workspace.new": "New workspace",
+  "auth.login": "Sign in",
+  "auth.loginDesc": "Enter your username and password to continue",
+  "auth.loginSubmit": "Sign in",
+  "auth.loginFailed": "Login failed — check your username and password",
+  "auth.register": "Register",
+  "auth.registerDesc": "Create an account to use Lore",
+  "auth.registerDisabled": "Registration is not open yet",
+  "auth.username": "Username",
+  "auth.password": "Password",
+  "auth.logout": "Log out",
+  "auth.noAccount": "No account yet?",
+  "auth.haveAccount": "Already have an account?",
 } satisfies Record<keyof typeof ZH, string>;
 
 void i18next.init({
