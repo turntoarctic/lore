@@ -40,6 +40,24 @@ export interface DocumentList {
   items: DocumentInfo[];
 }
 
+/** POST /api/auth/login 请求体（注册接口同形，但暂未开放） */
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+/** 已登录用户（login 响应内嵌 / GET /api/auth/me） */
+export interface AuthUser {
+  id: string;
+  username: string;
+}
+
+/** POST /api/auth/login 响应 */
+export interface LoginResponse {
+  token: string;
+  user: AuthUser;
+}
+
 /** /api/chat 与 /api/research SSE 事件（data: <JSON>）的判别联合类型 */
 export type ChatEvent =
   | { type: "token"; content: string }
