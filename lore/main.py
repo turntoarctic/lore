@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from lore import VERSION
 from lore.api import api_router
+from lore.auth.service import ensure_default_user
 from lore.core.config import get_settings
 from lore.core.llm import get_provider
 from lore.db.models import Document
@@ -35,6 +36,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # Rebuild the in-memory index from persisted documents so uploads survive restarts.
     async with session_factory() as session:
         await ensure_default_workspace(session)
+        await ensure_default_user(session)
         documents = (await session.execute(select(Document))).scalars().all()
     for doc in documents:
         await ingest_document(

@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import secrets
+import uuid
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +11,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from lore.db.models import AuthSession, User, utcnow
 
 _ROUNDS = 100_000
+
+# 内置默认账户:开发/演示用,登录页输入框预填同一组值;注册开放后可移除。
+_DEFAULT_USERNAME = "user@example.com"
+_DEFAULT_PASSWORD = "12345678"
+
+
+async def ensure_default_user(session: AsyncSession) -> None:
+    """启动时保证默认账户存在(幂等,重复调用不重建)。"""
+    existing = (
+        await session.execute(select(User).where(User.username == _DEFAULT_USERNAME))
+    ).scalar_one_or_none()
+    if existing is None:
+        session.add(
+            User(
+                id=str(uuid.uuid4()),
+                username=_DEFAULT_USERNAME,
+                password_hash=hash_password(_DEFAULT_PASSWORD),
+                created_at=utcnow(),
+            )
+        )
+        await session.commit()
 
 
 def hash_password(raw: str) -> str:

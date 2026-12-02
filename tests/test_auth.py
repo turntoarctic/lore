@@ -82,3 +82,18 @@ async def test_password_hash_roundtrip() -> None:
     assert verify_password("s3cret", stored)
     assert not verify_password("wrong", stored)
     assert not verify_password("s3cret", "garbage")
+
+
+async def test_ensure_default_user_idempotent_and_loginable(app, client) -> None:
+    from lore.auth.service import ensure_default_user
+
+    async with app.state.session_factory() as session:
+        await ensure_default_user(session)
+        await ensure_default_user(session)  # 幂等:第二次不重建
+
+    resp = await client.post(
+        "/api/auth/login",
+        json={"username": "user@example.com", "password": "12345678"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["user"]["username"] == "user@example.com"
