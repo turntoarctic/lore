@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { deleteDocument, listDocuments, uploadDocument } from "./api";
 import type { DocumentInfo } from "../../contracts";
 
@@ -59,59 +69,66 @@ export default function KnowledgePage() {
       )}
 
       <div className="flex items-center gap-3">
-        <input
+        <Input
           ref={fileInputRef}
           type="file"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="text-sm text-gray-400 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-800 file:px-3 file:py-1.5 file:text-sm file:text-gray-200 hover:file:bg-gray-700"
+          className="flex-none w-auto border-0 bg-transparent p-0 shadow-none dark:bg-transparent"
         />
-        <button
+        <Button
           onClick={() => void handleUpload()}
           disabled={!file || busy}
-          className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-500 disabled:opacity-40"
+          className="shrink-0 bg-blue-600 text-white hover:bg-blue-500"
         >
           {busy ? "处理中…" : "上传"}
-        </button>
+        </Button>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-gray-800 bg-gray-900/40 px-4 py-1">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-gray-400">
-              <th className="py-3 font-medium">文件名</th>
-              <th className="py-3 font-medium">分块数</th>
-              <th className="py-3 font-medium">上传时间</th>
-              <th className="py-3" />
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="text-sm">
+          <TableHeader>
+            <TableRow className="border-gray-800 text-left text-gray-400 hover:bg-transparent">
+              <TableHead className="py-3 text-gray-400">文件名</TableHead>
+              <TableHead className="py-3 text-gray-400">分块数</TableHead>
+              <TableHead className="py-3 text-gray-400">上传时间</TableHead>
+              <TableHead className="py-3" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {docs.map((d) => (
-              <tr key={d.id} className="border-t border-gray-800">
-                <td className="py-2.5 break-all">{d.filename}</td>
-                <td className="py-2.5">{d.chunk_count}</td>
-                <td className="py-2.5 text-gray-400">
+              <TableRow key={d.id} className="border-gray-800">
+                <TableCell className="break-all whitespace-normal">
+                  {d.filename}
+                </TableCell>
+                <TableCell>{d.chunk_count}</TableCell>
+                <TableCell className="text-gray-400">
                   {new Date(d.created_at).toLocaleString("zh-CN")}
-                </td>
-                <td className="py-2.5 text-right">
-                  <button
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
                     onClick={() => void handleDelete(d.id)}
                     disabled={busy}
-                    className="rounded px-2 py-1 text-xs text-red-400 hover:bg-red-950 disabled:opacity-40"
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-red-400 hover:bg-red-950 hover:text-red-300"
                   >
                     删除
-                  </button>
-                </td>
-              </tr>
+                  </Button>
+                </TableCell>
+              </TableRow>
             ))}
             {docs.length === 0 && (
-              <tr>
-                <td colSpan={4} className="py-8 text-center text-gray-500">
+              <TableRow className="border-gray-800 hover:bg-transparent">
+                <TableCell
+                  colSpan={4}
+                  className="py-8 text-center whitespace-normal text-gray-500"
+                >
                   暂无文档，请上传第一个文件
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   );

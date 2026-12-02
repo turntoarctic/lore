@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { chatStream } from "./api";
 import type { Citation } from "../../contracts";
 
@@ -157,28 +159,29 @@ export default function ChatPage() {
           />
           知识库检索
         </label>
-        <input
+        <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="输入消息，回车发送…"
-          className="min-w-0 flex-1 rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm outline-none focus:border-blue-500"
+          className="min-w-0 flex-1 border-gray-700 focus-visible:border-blue-500"
         />
         {streaming ? (
-          <button
+          <Button
             type="button"
             onClick={() => abortRef.current?.abort()}
-            className="shrink-0 rounded-lg bg-red-600 px-4 py-2 text-sm hover:bg-red-500"
+            variant="destructive"
+            className="shrink-0"
           >
             停止
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             type="submit"
             disabled={!input.trim()}
-            className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-500 disabled:opacity-40"
+            className="shrink-0 bg-blue-600 text-white hover:bg-blue-500"
           >
             发送
-          </button>
+          </Button>
         )}
       </form>
     </div>
