@@ -13,7 +13,7 @@ import {
 import { deleteDocument, listDocuments, uploadDocument } from "./api";
 import type { DocumentInfo } from "../../contracts";
 
-export default function KnowledgePage() {
+export default function KnowledgePage({ workspaceId }: { workspaceId: string }) {
   const { t, i18n } = useTranslation();
   const [docs, setDocs] = useState<DocumentInfo[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -23,11 +23,11 @@ export default function KnowledgePage() {
 
   const refresh = useCallback(async () => {
     try {
-      setDocs(await listDocuments());
+      setDocs(await listDocuments(workspaceId));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [workspaceId]);
 
   useEffect(() => {
     void refresh();
@@ -38,7 +38,7 @@ export default function KnowledgePage() {
     setBusy(true);
     setError(null);
     try {
-      await uploadDocument(file);
+      await uploadDocument(workspaceId, file);
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       await refresh();
@@ -53,7 +53,7 @@ export default function KnowledgePage() {
     setBusy(true);
     setError(null);
     try {
-      await deleteDocument(id);
+      await deleteDocument(workspaceId, id);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

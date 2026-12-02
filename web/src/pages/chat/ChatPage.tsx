@@ -22,7 +22,7 @@ interface ChatMessage {
 let nextId = 0;
 const newId = () => `msg-${++nextId}`;
 
-export default function ChatPage() {
+export default function ChatPage({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -55,6 +55,7 @@ export default function ChatPage() {
     abortRef.current = controller;
     try {
       await chatStream(
+        workspaceId,
         { message: text, conversation_id: conversationId, use_rag: useRag },
         {
           onToken: (content) => updateLast((m) => ({ ...m, content: m.content + content })),

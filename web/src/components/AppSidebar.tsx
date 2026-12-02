@@ -1,4 +1,4 @@
-/** 侧边栏:官方 shadcn sidebar-10 block 布局适配(品牌 / 导航 / 用户区,可折叠)。 */
+/** 侧边栏:官方 shadcn sidebar-10 block 布局适配(品牌 + 工作区切换 / 导航 / 用户区,可折叠)。 */
 import { Database, Languages, LogOut, MessageSquare } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,18 +13,33 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import type { AuthUser } from "../contracts";
+import WorkspaceSwitcher from "./WorkspaceSwitcher";
+import type { AuthUser, WorkspaceInfo } from "../contracts";
 
 type Page = "chat" | "knowledge";
+type NavLabelKey = "nav.chat" | "nav.knowledge";
 
 interface Props {
   page: Page;
   onNavigate: (page: Page) => void;
   user: AuthUser;
   onLogout: () => void;
+  workspaces: WorkspaceInfo[];
+  activeWorkspaceId: string;
+  onSwitch: (id: string) => void;
+  onCreate: (name: string) => Promise<void>;
 }
 
-export default function AppSidebar({ page, onNavigate, user, onLogout }: Props) {
+export default function AppSidebar({
+  page,
+  onNavigate,
+  user,
+  onLogout,
+  workspaces,
+  activeWorkspaceId,
+  onSwitch,
+  onCreate,
+}: Props) {
   const { t, i18n } = useTranslation();
 
   const toggleLang = () => {
@@ -33,7 +48,7 @@ export default function AppSidebar({ page, onNavigate, user, onLogout }: Props) 
     localStorage.setItem("lore-lang", next);
   };
 
-  const items: { key: Page; labelKey: string; icon: typeof MessageSquare }[] = [
+  const items: { key: Page; labelKey: NavLabelKey; icon: typeof MessageSquare }[] = [
     { key: "chat", labelKey: "nav.chat", icon: MessageSquare },
     { key: "knowledge", labelKey: "nav.knowledge", icon: Database },
   ];
@@ -41,13 +56,13 @@ export default function AppSidebar({ page, onNavigate, user, onLogout }: Props) 
   return (
     <Sidebar className="border-r-0">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="pointer-events-none">
-              <span className="text-lg font-semibold tracking-wide">Lore</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <div className="px-2 py-1 text-lg font-semibold tracking-wide">Lore</div>
+        <WorkspaceSwitcher
+          workspaces={workspaces}
+          activeWorkspaceId={activeWorkspaceId}
+          onSwitch={onSwitch}
+          onCreate={onCreate}
+        />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
