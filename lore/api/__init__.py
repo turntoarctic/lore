@@ -1,0 +1,16 @@
+"""Thin HTTP layer: routers (endpoints) + contracts (request/response schemas).
+
+Domains (chat/, knowledge/, research/) hold the logic; this package only
+adapts it to HTTP. Add an endpoint = add/extend a file in routers/, its
+schema in contracts/.
+"""
+
+from fastapi import APIRouter
+
+from lore.api.routers import chat, documents, health, research
+
+api_router = APIRouter()
+api_router.include_router(health.router)
+api_router.include_router(chat.router)
+api_router.include_router(documents.router)
+api_router.include_router(research.router)

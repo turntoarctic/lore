@@ -1,0 +1,60 @@
+/** API contracts: 类型与后端 lore.api.contracts 一一对应；SSE 事件契约与 lore/core/stream.py 一致。 */
+
+/** 单条 RAG 引用来源 */
+export interface Citation {
+  doc_id: string;
+  filename: string;
+  score: number;
+  snippet: string;
+}
+
+/** 文档列表项 */
+export interface DocumentInfo {
+  id: string;
+  filename: string;
+  chunk_count: number;
+  created_at: string;
+}
+
+/** POST /api/chat 请求体 */
+export interface ChatRequest {
+  message: string;
+  conversation_id: string | null;
+  use_rag: boolean;
+}
+
+/** POST /api/research 请求体 */
+export interface ResearchRequest {
+  question: string;
+}
+
+/** POST /api/documents 上传结果 */
+export interface UploadResult {
+  id: string;
+  filename: string;
+  chunk_count: number;
+}
+
+/** GET /api/documents 响应 */
+export interface DocumentList {
+  items: DocumentInfo[];
+}
+
+/** /api/chat 与 /api/research SSE 事件（data: <JSON>）的判别联合类型 */
+export type ChatEvent =
+  | { type: "token"; content: string }
+  | { type: "tool_call"; name: string; args: Record<string, unknown> }
+  | { type: "tool_result"; name: string; content: string }
+  | { type: "citations"; sources: Citation[] }
+  | { type: "done"; conversation_id?: string; message_id: string }
+  | { type: "error"; detail: string };
+
+/** chatStream 的回调集合，按事件类型分发 */
+export interface ChatStreamHandlers {
+  onToken?: (content: string) => void;
+  onToolCall?: (name: string, args: Record<string, unknown>) => void;
+  onToolResult?: (name: string, content: string) => void;
+  onCitations?: (sources: Citation[]) => void;
+  onDone?: (conversationId: string | undefined, messageId: string) => void;
+  onError?: (detail: string) => void;
+}

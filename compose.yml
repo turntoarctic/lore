@@ -1,0 +1,30 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8173:8000" # 宿主机用 8173（与本地 dev 保持一致）；容器内仍是 8000
+    env_file:
+      - path: ./.env
+        required: false
+    volumes:
+      - ./lore:/app/lore
+    command: uv run --no-sync uvicorn lore.main:app --host 0.0.0.0 --port 8000 --reload
+
+  web:
+    build:
+      context: . # 仓库根：web/Dockerfile 需要根级 pnpm-lock.yaml
+      dockerfile: web/Dockerfile
+      target: dev # 生产用 compose.prod.yml（target=runtime，nginx）
+    ports:
+      - "5173:5173"
+    environment:
+      LORE_API_URL: http://backend:8000 # vite 代理指向 compose 网络内的 backend
+    volumes:
+      - ./web:/app/web
+      - /app/node_modules # keep the image's pnpm install
+      - /app/web/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy

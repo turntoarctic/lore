@@ -1,0 +1,38 @@
+[project]
+name = "lore"
+version = "0.1.0"
+description = "Lore: FastAPI + lightweight agent framework + RAG pipeline (single uv project at repo root, DeepTutor-style flat package)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "python-multipart>=0.0.9",  # required by FastAPI for multipart/form-data uploads
+    "uvicorn[standard]>=0.30",
+    "pydantic-settings>=2.4",
+    "sqlalchemy[asyncio]>=2.0",
+    "aiosqlite>=0.20",
+    "anthropic>=1.0",
+    "httpx>=0.27",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "asgi-lifespan>=2.1",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ty.environment]
+python = ".venv"          # 让 ty 用项目 .venv(3.12),而不是 uv 全局解释器
+python-version = "3.12"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lore"]

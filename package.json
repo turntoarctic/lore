@@ -1,0 +1,9 @@
+{
+  "name": "lore",
+  "private": true,
+  "scripts": {
+    "build": "pnpm --filter lore-frontend build",
+    "api": "uv run uvicorn lore.main:app --reload --port 8173",
+    "test": "uv run pytest -q"
+  }
+}

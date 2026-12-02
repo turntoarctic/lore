@@ -1,0 +1,40 @@
+# 生产编排（自包含，不与 compose.yml 合并使用）：
+#   docker compose -f compose.prod.yml up -d --build
+#
+# 拓扑：web(nginx :80) 是唯一入口 —— 静态托管前端构建产物，
+# /api 反代到 backend:8000（SSE 已在 web/nginx.conf 关闭缓冲）。
+# backend 不对外暴露端口；SQLite 落在命名卷 lore-data，重启不丢数据。
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      LORE_DATABASE_URL: sqlite+aiosqlite:////data/lore.db
+      # API key 等其余 LORE_ 配置走 .env
+    env_file:
+      - path: ./.env
+        required: false
+    volumes:
+      - lore-data:/data
+    restart: unless-stopped
+    healthcheck: # 镜像内已内置，这里显式声明便于覆盖
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  web:
+    build:
+      context: . # 仓库根:web/Dockerfile 需要根级 pnpm-lock.yaml
+      dockerfile: web/Dockerfile
+      target: runtime
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  lore-data:
