@@ -58,6 +58,24 @@ export interface LoginResponse {
   user: AuthUser;
 }
 
+/** 工作区信息（GET/POST /api/workspaces） */
+export interface WorkspaceInfo {
+  id: string;
+  name: string;
+  is_default: boolean;
+  created_at: string;
+}
+
+/** POST /api/workspaces 请求体 */
+export interface CreateWorkspaceRequest {
+  name: string;
+}
+
+/** GET /api/workspaces 响应 */
+export interface WorkspaceList {
+  items: WorkspaceInfo[];
+}
+
 /** /api/chat 与 /api/research SSE 事件（data: <JSON>）的判别联合类型 */
 export type ChatEvent =
   | { type: "token"; content: string }

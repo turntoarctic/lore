@@ -25,11 +25,11 @@ async def _make_env(tmp_path):
     return factory, InMemoryVectorStore(), HashingEmbedder()
 
 
-async def test_chat_streams_tokens_and_done(app, client) -> None:
+async def test_chat_streams_tokens_and_done(app, client, default_wid) -> None:
     app.state.provider = FakeLLMProvider()
 
     response = await client.post(
-        "/api/chat",
+        f"/api/workspaces/{default_wid}/chat",
         json={"message": "Hi there", "conversation_id": None, "use_rag": False},
     )
     assert response.status_code == 200
@@ -50,11 +50,13 @@ async def test_chat_streams_tokens_and_done(app, client) -> None:
     assert types.index("token") < types.index("done")
 
 
-async def test_chat_runs_tool_loop_offline(app, client) -> None:
+async def test_chat_runs_tool_loop_offline(app, client, default_wid) -> None:
     provider = FakeToolLLMProvider()
     app.state.provider = provider
 
-    response = await client.post("/api/chat", json={"message": "search for things"})
+    response = await client.post(
+        f"/api/workspaces/{default_wid}/chat", json={"message": "search for things"}
+    )
     assert response.status_code == 200
     events = parse_sse(response.text)
     types = [event["type"] for event in events]
@@ -67,7 +69,7 @@ async def test_chat_runs_tool_loop_offline(app, client) -> None:
     assert events[-1]["type"] == "done"
 
 
-async def test_chat_error_surfaces_as_error_event(app, client) -> None:
+async def test_chat_error_surfaces_as_error_event(app, client, default_wid) -> None:
     class ExplodingProvider:
         async def stream_completion(self, *, system, messages, tools):  # noqa: ANN001
             raise RuntimeError("no api key configured")
@@ -75,7 +77,9 @@ async def test_chat_error_surfaces_as_error_event(app, client) -> None:
 
     app.state.provider = ExplodingProvider()
 
-    response = await client.post("/api/chat", json={"message": "Hi", "use_rag": False})
+    response = await client.post(
+        f"/api/workspaces/{default_wid}/chat", json={"message": "Hi", "use_rag": False}
+    )
     assert response.status_code == 200
     events = parse_sse(response.text)
     assert events[-1]["type"] == "error"

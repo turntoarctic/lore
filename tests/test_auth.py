@@ -39,6 +39,7 @@ async def test_login_wrong_password_401(app, client) -> None:
     await _seed_user(app)
     resp = await client.post("/api/auth/login", json={"username": "alice", "password": "nope"})
     assert resp.status_code == 401
+    assert resp.json() == {"detail": "invalid credentials"}
 
 
 async def test_login_me_flow(app, client) -> None:

@@ -25,3 +25,10 @@ async def client(app) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as async_client:
         yield async_client
+
+
+@pytest.fixture
+async def default_wid(client) -> str:
+    """Id of the built-in default workspace (nested routes need a real wid)."""
+    items = (await client.get("/api/workspaces")).json()["items"]
+    return next(w["id"] for w in items if w["is_default"])

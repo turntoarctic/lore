@@ -69,5 +69,5 @@ async def retrieve(
             score=round(score, 4),
             snippet=chunk.text[:_SNIPPET_MAX_CHARS],
         )
-        for chunk, score in store.search(query_vector, k, workspace_id)
+        for chunk, score in store.search(query_vector, k, workspace_id=workspace_id)
     ]
