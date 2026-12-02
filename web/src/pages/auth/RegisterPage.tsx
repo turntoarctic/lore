@@ -22,8 +22,8 @@ export default function RegisterPage({ onSwitchLogin }: Props) {
   const [password, setPassword] = useState("");
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-950 p-4 text-gray-100">
-      <Card className="w-full max-w-sm border-gray-800">
+    <div className="flex min-h-screen items-center justify-center bg-muted p-4">
+      <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-2xl">{t("auth.register")}</CardTitle>
           <CardDescription>{t("auth.registerDesc")}</CardDescription>
@@ -62,7 +62,7 @@ export default function RegisterPage({ onSwitchLogin }: Props) {
               <button
                 type="button"
                 onClick={onSwitchLogin}
-                className="underline underline-offset-4 hover:text-gray-200"
+                className="underline underline-offset-4 hover:text-foreground"
               >
                 {t("auth.login")}
               </button>

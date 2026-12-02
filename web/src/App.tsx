@@ -46,7 +46,7 @@ export default function App() {
   }
 
   return user ? (
-    <div className="flex h-screen bg-gray-950 text-gray-100">
+    <div className="flex h-screen bg-background text-foreground">
       <Sidebar
         page={tab}
         onNavigate={setTab}

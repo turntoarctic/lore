@@ -86,14 +86,14 @@ export default function ChatPage() {
   return (
     <div className="flex flex-col gap-4">
       {error && (
-        <div className="rounded-lg border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-300">
+        <div role="alert" className="rounded-lg border border-destructive px-3 py-2 text-sm text-destructive">
           {error}
         </div>
       )}
 
-      <div className="min-h-[60vh] max-h-[70vh] space-y-4 overflow-y-auto rounded-xl border border-gray-800 bg-gray-900/40 p-4">
+      <div className="min-h-[60vh] max-h-[70vh] space-y-4 overflow-y-auto rounded-xl border p-4">
         {messages.length === 0 && (
-          <div className="flex h-full items-center justify-center py-24 text-gray-500">
+          <div className="flex h-full items-center justify-center py-24 text-muted-foreground">
             {t("chat.empty")}
           </div>
         )}
@@ -105,17 +105,17 @@ export default function ChatPage() {
             <div
               className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${
                 m.role === "user"
-                  ? "bg-blue-600 text-white"
-                  : "bg-gray-800 text-gray-100"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-foreground"
               }`}
             >
               {m.role === "assistant" &&
                 m.tools.map((step, i) => (
                   <div
                     key={i}
-                    className="mb-2 rounded-lg bg-gray-900/70 px-2 py-1 text-xs text-gray-400"
+                    className="mb-2 rounded-lg bg-background/70 px-2 py-1 text-xs text-muted-foreground"
                   >
-                    <span className="text-amber-400">{t("chat.tool_call", { name: step.name })}</span>
+                    <span>{t("chat.tool_call", { name: step.name })}</span>
                     {step.result !== undefined && (
                       <span className="ml-2 break-all">
                         {step.result.length > 120
@@ -126,7 +126,7 @@ export default function ChatPage() {
                   </div>
                 ))}
               {m.role === "assistant" && m.content === "" && streaming && (
-                <span className="animate-pulse text-gray-500">{t("chat.thinking")}</span>
+                <span className="animate-pulse text-muted-foreground">{t("chat.thinking")}</span>
               )}
               <div className="whitespace-pre-wrap break-words">{m.content}</div>
               {m.role === "assistant" && m.citations.length > 0 && (
@@ -135,7 +135,7 @@ export default function ChatPage() {
                     <span
                       key={i}
                       title={c.snippet}
-                      className="cursor-help rounded-full bg-cyan-900/60 px-2 py-0.5 text-xs text-cyan-300"
+                      className="cursor-help rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
                     >
                       {c.filename} · {c.score.toFixed(2)}
                     </span>
@@ -154,12 +154,12 @@ export default function ChatPage() {
         }}
         className="flex items-center gap-3"
       >
-        <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm text-gray-400">
+        <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={useRag}
             onChange={(e) => setUseRag(e.target.checked)}
-            className="accent-blue-500"
+            className="accent-primary"
           />
           {t("chat.use_rag")}
         </label>
@@ -167,7 +167,7 @@ export default function ChatPage() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("chat.input_placeholder")}
-          className="min-w-0 flex-1 border-gray-700 focus-visible:border-blue-500"
+          className="min-w-0 flex-1"
         />
         {streaming ? (
           <Button
@@ -182,7 +182,7 @@ export default function ChatPage() {
           <Button
             type="submit"
             disabled={!input.trim()}
-            className="shrink-0 bg-blue-600 text-white hover:bg-blue-500"
+            className="shrink-0"
           >
             {t("chat.send")}
           </Button>

@@ -42,8 +42,8 @@ export default function LoginPage({ onLogin, onSwitchRegister }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-950 p-4 text-gray-100">
-      <Card className="w-full max-w-sm border-gray-800">
+    <div className="flex min-h-screen items-center justify-center bg-muted p-4">
+      <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-2xl">{t("auth.login")}</CardTitle>
           <CardDescription>{t("auth.loginDesc")}</CardDescription>
@@ -52,7 +52,7 @@ export default function LoginPage({ onLogin, onSwitchRegister }: Props) {
           <form onSubmit={handleSubmit}>
             <div className="flex flex-col gap-6">
               {error && (
-                <div className="rounded-lg border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-300">
+                <div role="alert" className="rounded-lg border border-destructive px-3 py-2 text-sm text-destructive">
                   {error}
                 </div>
               )}
@@ -86,7 +86,7 @@ export default function LoginPage({ onLogin, onSwitchRegister }: Props) {
               <button
                 type="button"
                 onClick={onSwitchRegister}
-                className="underline underline-offset-4 hover:text-gray-200"
+                className="underline underline-offset-4 hover:text-foreground"
               >
                 {t("auth.register")}
               </button>

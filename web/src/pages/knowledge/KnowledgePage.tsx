@@ -65,7 +65,7 @@ export default function KnowledgePage() {
   return (
     <div className="flex flex-col gap-4">
       {error && (
-        <div className="rounded-lg border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-300">
+        <div role="alert" className="rounded-lg border border-destructive px-3 py-2 text-sm text-destructive">
           {error}
         </div>
       )}
@@ -75,35 +75,35 @@ export default function KnowledgePage() {
           ref={fileInputRef}
           type="file"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="flex-none w-auto border-0 bg-transparent p-0 shadow-none dark:bg-transparent"
+          className="w-auto flex-none"
         />
         <Button
           onClick={() => void handleUpload()}
           disabled={!file || busy}
-          className="shrink-0 bg-blue-600 text-white hover:bg-blue-500"
+          className="shrink-0"
         >
           {busy ? t("knowledge.processing") : t("knowledge.upload")}
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-gray-800 bg-gray-900/40 px-4 py-1">
+      <div className="overflow-hidden rounded-xl border px-4 py-1">
         <Table className="text-sm">
           <TableHeader>
-            <TableRow className="border-gray-800 text-left text-gray-400 hover:bg-transparent">
-              <TableHead className="py-3 text-gray-400">{t("knowledge.col.filename")}</TableHead>
-              <TableHead className="py-3 text-gray-400">{t("knowledge.col.chunks")}</TableHead>
-              <TableHead className="py-3 text-gray-400">{t("knowledge.col.uploaded_at")}</TableHead>
+            <TableRow>
+              <TableHead className="py-3">{t("knowledge.col.filename")}</TableHead>
+              <TableHead className="py-3">{t("knowledge.col.chunks")}</TableHead>
+              <TableHead className="py-3">{t("knowledge.col.uploaded_at")}</TableHead>
               <TableHead className="py-3" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {docs.map((d) => (
-              <TableRow key={d.id} className="border-gray-800">
+              <TableRow key={d.id}>
                 <TableCell className="break-all whitespace-normal">
                   {d.filename}
                 </TableCell>
                 <TableCell>{d.chunk_count}</TableCell>
-                <TableCell className="text-gray-400">
+                <TableCell>
                   {new Date(d.created_at).toLocaleString(i18n.language)}
                 </TableCell>
                 <TableCell className="text-right">
@@ -112,7 +112,7 @@ export default function KnowledgePage() {
                     disabled={busy}
                     variant="ghost"
                     size="sm"
-                    className="text-xs text-red-400 hover:bg-red-950 hover:text-red-300"
+                    className="text-destructive hover:text-destructive"
                   >
                     {t("knowledge.delete")}
                   </Button>
@@ -120,10 +120,10 @@ export default function KnowledgePage() {
               </TableRow>
             ))}
             {docs.length === 0 && (
-              <TableRow className="border-gray-800 hover:bg-transparent">
+              <TableRow>
                 <TableCell
                   colSpan={4}
-                  className="py-8 text-center whitespace-normal text-gray-500"
+                  className="py-8 text-center whitespace-normal text-muted-foreground"
                 >
                   {t("knowledge.empty")}
                 </TableCell>
