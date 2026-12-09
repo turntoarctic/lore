@@ -200,6 +200,7 @@ const zhCN = {
   "personalization.skills_desc": "可插拔工具组合(出题器/批改器),参数化 agent builder",
   "personalization.mcp": "MCP 服务",
   "personalization.mcp_desc": "在 core/protocols.py 协议接缝上接入外部智能体与标准工具协议(MCP);配置后跨工作区复用",
+  "personalization.section_config": "配置",
   "lib.request_failed": "请求失败: HTTP {{status}}",
   "workspace.switch": "切换工作区",
   "workspace.new": "新建工作区",

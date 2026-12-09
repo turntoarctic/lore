@@ -14,8 +14,10 @@ import {
   Database,
   MessageCircle,
   NotebookPen,
+  Plug,
   Search,
   SquarePen,
+  Wrench,
 } from "lucide-react";
 import {
   Tooltip,
@@ -358,17 +360,52 @@ export default function AppSidebar({
               </div>
             </section>
           </>
-        ) : (
+        ) : category === "learning" ? (
           <div className="ly-overview-row">
             <button type="button" onClick={() => go(viewOf(category))}>
-              {category === "learning" ? (
-                <LearningShelfIcon width={16} height={16} />
-              ) : (
-                <PersonalizationShelfIcon width={16} height={16} />
-              )}
+              <LearningShelfIcon width={16} height={16} />
               <span>{t(TAB_META[category].labelKey)}</span>
             </button>
           </div>
+        ) : (
+          <>
+            <div className="ly-overview-row">
+              <button type="button" onClick={() => go("personalization")}>
+                <PersonalizationShelfIcon width={16} height={16} />
+                <span>{t(TAB_META[category].labelKey)}</span>
+              </button>
+            </div>
+            <section className="ly-navigation-section">
+              <div className="ly-navigation-heading">
+                <span>{t("personalization.section_config")}</span>
+              </div>
+              <div className="flex flex-col">
+                {[
+                  { labelKey: "personalization.skills", icon: Wrench },
+                  { labelKey: "personalization.mcp", icon: Plug },
+                ].map((row) => {
+                  const Icon = row.icon;
+                  return (
+                    <div key={row.labelKey}>
+                      <button
+                        type="button"
+                        onClick={() => go("personalization")}
+                        className="ly-navigation-row text-left"
+                      >
+                        <Icon size={16} strokeWidth={1.6} />
+                        <span className="min-w-0 flex-1 truncate">
+                          {t(row.labelKey)}
+                        </span>
+                      </button>
+                      <span role="tooltip" className="sr-only">
+                        {t(row.labelKey)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </>
         )}
       </div>
     </div>

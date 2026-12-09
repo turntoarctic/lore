@@ -202,6 +202,7 @@ const en = {
   "personalization.skills_desc": "Pluggable tool packs (quiz writer, grader) that parameterize the agent builders",
   "personalization.mcp": "MCP services",
   "personalization.mcp_desc": "Connect external agents and standard tool protocols (MCP) through the protocol seams in core/protocols.py; configured once, reused across workspaces",
+  "personalization.section_config": "Configuration",
   "lib.request_failed": "Request failed: HTTP {{status}}",
   "workspace.switch": "Switch workspace",
   "workspace.new": "New workspace",
