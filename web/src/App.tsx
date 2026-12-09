@@ -11,7 +11,6 @@ import ResourcesPage from "./pages/resources/ResourcesPage";
 import CalendarPage from "./pages/calendar/CalendarPage";
 import TaskBoardPage from "./pages/kanban/TaskBoardPage";
 import NotebookPage from "./pages/notebook/NotebookPage";
-import PartnersPage from "./pages/partners/PartnersPage";
 import PersonalizationPage from "./pages/personalization/PersonalizationPage";
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
@@ -119,7 +118,6 @@ export default function App() {
     learning: t("nav.learning"),
     resources: t("nav.resources"),
     knowledge: t("nav.knowledge"),
-    partners: t("nav.partners"),
     personalization: t("nav.personalization"),
   };
 
@@ -139,8 +137,6 @@ export default function App() {
         return <ResourcesPage workspaceId={wsId} onNavigate={setPage} />;
       case "knowledge":
         return <KnowledgePage key={wsId} workspaceId={wsId} />;
-      case "partners":
-        return <PartnersPage />;
       case "personalization":
         return <PersonalizationPage />;
     }

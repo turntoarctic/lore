@@ -3,7 +3,7 @@
  *  persona/skill cards. Clicking the language card toggles zh/en and
  *  shows the current value in the count slot. */
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, Languages, Sparkles, Wrench } from "lucide-react";
+import { ArrowUpRight, Languages, Plug, Sparkles, Wrench } from "lucide-react";
 import { FeaturePage, PageHeader, PAGE_SECTION_TITLE_CLASS, pageGridClass } from "@/components/layout/feature-page";
 import i18n from "../../i18n";
 
@@ -18,6 +18,7 @@ export default function PersonalizationPage() {
   const planned = [
     { labelKey: "personalization.personas", descKey: "personalization.personas_desc", icon: Sparkles },
     { labelKey: "personalization.skills", descKey: "personalization.skills_desc", icon: Wrench },
+    { labelKey: "personalization.mcp", descKey: "personalization.mcp_desc", icon: Plug },
   ];
   return (
     <FeaturePage>

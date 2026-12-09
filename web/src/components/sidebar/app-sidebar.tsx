@@ -29,7 +29,6 @@ import CommandPalette from "./command-palette";
 import {
   HomeShelfIcon,
   LearningShelfIcon,
-  PartnersShelfIcon,
   PersonalizationShelfIcon,
   ResourcesShelfIcon,
 } from "./shelf-icons";
@@ -78,11 +77,6 @@ const TAB_META: Record<
     id: "ly-category-resources",
     labelKey: "nav.resources",
     Icon: ResourcesShelfIcon,
-  },
-  partners: {
-    id: "ly-category-partners",
-    labelKey: "nav.partners",
-    Icon: PartnersShelfIcon,
   },
   personalization: {
     id: "ly-category-personalization",
@@ -224,8 +218,7 @@ export default function AppSidebar({
         <TooltipTrigger asChild>{button}</TooltipTrigger>
         <TooltipContent side={vertical ? "right" : "bottom"}>
           {label}
-          {(key === "partners" || key === "personalization") &&
-            " · " + t("sidebar.account_common")}
+          {key === "personalization" && " · " + t("sidebar.account_common")}
         </TooltipContent>
       </Tooltip>
     );
@@ -370,8 +363,6 @@ export default function AppSidebar({
             <button type="button" onClick={() => go(viewOf(category))}>
               {category === "learning" ? (
                 <LearningShelfIcon width={16} height={16} />
-              ) : category === "partners" ? (
-                <PartnersShelfIcon width={16} height={16} />
               ) : (
                 <PersonalizationShelfIcon width={16} height={16} />
               )}
@@ -556,9 +547,7 @@ export default function AppSidebar({
           <div
             className={
               "ly-account-tabs" +
-              (category === "partners" || category === "personalization"
-                ? ""
-                : " is-tucked")
+              (category === "personalization" ? "" : " is-tucked")
             }
           >
             {ACCOUNT_TABS.map((key) => categoryTab(key, false))}
