@@ -5,8 +5,10 @@
  *  status column), and the dashed empty state for records. */
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { Compass, Dices, Footprints, BookMarked, PanelsTopLeft, GraduationCap } from "lucide-react";
 import { FeaturePage, PageHeader, PAGE_SECTION_TITLE_CLASS, pageGridClass } from "@/components/layout/feature-page";
+import { PATH_OF } from "@/lib/views";
 
 interface Surface {
   key: string;
@@ -18,7 +20,7 @@ interface Surface {
 
 const SURFACES: Surface[] = [
   { key: "map", nameKey: "learning.map", descKey: "learning.map_desc", icon: Compass, status: "next" },
-  { key: "practice", nameKey: "learning.practice", descKey: "learning.practice_desc", icon: Dices, status: "planned" },
+  { key: "practice", nameKey: "learning.practice", descKey: "learning.practice_desc", icon: Dices, status: "next" },
   { key: "mastery", nameKey: "learning.mastery", descKey: "learning.mastery_desc", icon: Footprints, status: "planned" },
   { key: "books", nameKey: "learning.books", descKey: "learning.books_desc", icon: BookMarked, status: "planned" },
   { key: "reading", nameKey: "learning.reading", descKey: "learning.reading_desc", icon: PanelsTopLeft, status: "planned" },
@@ -26,6 +28,7 @@ const SURFACES: Surface[] = [
 
 export default function LearningPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [kind, setKind] = useState<string>("all");
   const [query, setQuery] = useState("");
 
@@ -88,16 +91,16 @@ export default function LearningPage() {
         <div className={pageGridClass(2)}>
           {visible.map((surface) => {
             const Icon = surface.icon;
-            return (
-              <div
-                key={surface.key}
-                className="group flex min-w-0 items-center gap-3 rounded-xl bg-muted/45 p-4 transition hover:bg-muted/80"
-              >
+            // 练习已落地:整卡可点跳题库;其余保持规划占位
+            const jump = surface.key === "practice";
+            const TitleTag = jump ? "span" : "h3";
+            const body = (
+              <>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                   <Icon size={19} />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-medium">{t(surface.nameKey)}</h3>
+                <div className="min-w-0 flex-1 text-left">
+                  <TitleTag className="block truncate text-sm font-medium">{t(surface.nameKey)}</TitleTag>
                   <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{t(surface.descKey)}</div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
@@ -112,6 +115,17 @@ export default function LearningPage() {
                     {t(surface.status === "next" ? "badge.next" : "badge.planned")}
                   </span>
                 </div>
+              </>
+            );
+            const cardClass =
+              "group flex min-w-0 items-center gap-3 rounded-xl bg-muted/45 p-4 transition hover:bg-muted/80";
+            return jump ? (
+              <button key={surface.key} type="button" onClick={() => navigate(PATH_OF.practice)} className={cardClass + " cursor-pointer"}>
+                {body}
+              </button>
+            ) : (
+              <div key={surface.key} className={cardClass}>
+                {body}
               </div>
             );
           })}

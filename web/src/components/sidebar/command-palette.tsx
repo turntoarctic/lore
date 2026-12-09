@@ -3,8 +3,10 @@
  *  selection with pointermove handoff, enter runs after close. */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Database, MessageSquare, Search, SquarePen } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ClipboardList, Database, MessageSquare, Search, SquarePen } from "lucide-react";
 import type { ConversationInfo } from "../../contracts";
+import { PATH_OF } from "../../lib/views";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -20,7 +22,7 @@ interface Row {
   key: string;
   label: string;
   hint?: string;
-  icon: "new" | "chat" | "knowledge" | "conversation";
+  icon: "new" | "chat" | "knowledge" | "practice" | "conversation";
   run: () => void;
 }
 
@@ -40,6 +42,7 @@ export default function CommandPalette({
   onSelectConversation,
 }: CommandPaletteProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
 
@@ -51,6 +54,8 @@ export default function CommandPalette({
         { key: "new", label: t("palette.new_chat"), icon: "new", run: onNewChat },
         { key: "open-chat", label: t("palette.open_chat"), icon: "chat", run: onOpenChat },
         { key: "open-kb", label: t("palette.open_knowledge"), icon: "knowledge", run: onOpenKnowledge },
+        // 题库跳转:palette 不经 sidebar 传参,直接走路由(AppSidebar 无需加 prop)
+        { key: "open-practice", label: t("palette.open_practice"), icon: "practice", run: () => navigate(PATH_OF.practice) },
       ] as Row[]
     ).filter((row) => !needle || hit(row.label));
     const conversationRows: Row[] = (conversations ?? [])
@@ -69,7 +74,7 @@ export default function CommandPalette({
         { id: "conversations", labelKey: "palette.group_conversations", rows: conversationRows },
       ] as Group[]
     ).filter((group) => group.rows.length > 0);
-  }, [query, conversations, t, onNewChat, onOpenChat, onOpenKnowledge, onSelectConversation]);
+  }, [query, conversations, t, onNewChat, onOpenChat, onOpenKnowledge, onSelectConversation, navigate]);
 
   const flat = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
 
@@ -110,6 +115,7 @@ export default function CommandPalette({
     if (icon === "new") return <SquarePen size={15} strokeWidth={1.7} />;
     if (icon === "chat") return <MessageSquare size={15} strokeWidth={1.7} />;
     if (icon === "knowledge") return <Database size={15} strokeWidth={1.7} />;
+    if (icon === "practice") return <ClipboardList size={15} strokeWidth={1.7} />;
     return <MessageSquare size={15} strokeWidth={1.7} className="opacity-70" />;
   };
 
