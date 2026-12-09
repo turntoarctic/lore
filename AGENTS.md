@@ -5,15 +5,17 @@ Lore:面向学习与研究场景的 AI 平台,当前是可运行骨架(v0.1)。�
 ## 常用命令(都在仓库根执行)
 
 ```bash
+uv run lore start --dev                # 一次起前后端(后端 :8173 + 前端 :5173;一边挂另一边自动停,Ctrl+C 全停;Windows cmd/PowerShell/Git Bash 通用)
+uv run lore init                       # 首次准备:生成 .env + 装 web 依赖
 uv sync && uv run pytest -q            # 后端测试(离线,10 用例)
-uv run uvicorn lore.main:app --reload --port 8173  # 起后端 :8173(快捷方式:pnpm api)
-pnpm --filter lore-frontend dev        # 起前端 :5173
-pnpm install && pnpm build             # 前端类型检查 + 构建(workspace)
+uv run uvicorn lore.main:app --reload --port 8173  # 只起后端 :8173
+cd web && pnpm dev                     # 只起前端 :5173
+cd web && pnpm install && pnpm build   # 前端依赖安装 + 类型检查构建
 ```
 
-根 `package.json` 快捷方式:`pnpm api`(= 上面 uvicorn 命令)、`pnpm test`(= uv run pytest -q)、`pnpm build`(= `pnpm --filter lore-frontend build`,内含 `tsc --noEmit`)。Python 侧类型检查配了 ty(仅 pyproject.toml 的 `[tool.ty.environment]` 配置,ty 本身未入依赖,用 `uvx ty check` 运行;指向项目 `.venv`)。
+根目录无 Node 痕迹:`web/` 是自包含前端包(package.json + pnpm-lock.yaml + pnpm-workspace.yaml 都在 web/,构建/装依赖在 web/ 里跑;pnpm-workspace.yaml 仅承载 allowBuilds 配置、无 packages 键)。pnpm 12 的 allowBuilds 等设置只认 pnpm-workspace.yaml,不认 package.json 的 pnpm 字段。后端测试 = `uv run pytest -q`。Python 侧类型检查配了 ty(仅 pyproject.toml 的 `[tool.ty.environment]` 配置,ty 本身未入依赖,用 `uvx ty check` 运行;指向项目 `.venv`)。
 
-容器化:根 Dockerfile(后端,容器内 8000)+ web/Dockerfile(dev=Vite、runtime=nginx 反代 /api)+ compose.yml / compose.prod.yml(`docker compose up` 起全套);vite 代理目标可用环境变量 LORE_API_URL 覆盖(vite.config.ts:7);健康检查打 /api/health(routers/health.py)。
+容器化:根 Dockerfile(后端,容器内 8000)+ web/Dockerfile(构建上下文 = web/,dev=Vite、runtime=nginx 反代 /api)+ compose.yml / compose.prod.yml(`docker compose up` 起全套);vite 代理目标可用环境变量 LORE_API_URL 覆盖(vite.config.ts:7);健康检查打 /api/health(routers/health.py)。
 
 ## 结构速查
 

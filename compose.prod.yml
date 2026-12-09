@@ -26,8 +26,8 @@ services:
 
   web:
     build:
-      context: . # 仓库根:web/Dockerfile 需要根级 pnpm-lock.yaml
-      dockerfile: web/Dockerfile
+      context: ./web # web/ 自包含(package.json + pnpm-lock.yaml 都在里面)
+      dockerfile: Dockerfile
       target: runtime
     ports:
       - "80:80"
