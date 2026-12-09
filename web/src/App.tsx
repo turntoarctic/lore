@@ -140,7 +140,7 @@ function pageRoutes(wsId: string) {
       />
       <Route path={PATH_OF.notes} element={<NotesPage />} />
       <Route path={PATH_OF["study-log"]} element={<StudyLogPage />} />
-      <Route path={PATH_OF.practice} element={<PracticePage />} />
+      <Route path={PATH_OF.practice} element={<PracticePage key={wsId} />} />
       <Route path={PATH_OF.personalization} element={<PersonalizationPage />} />
       <Route path="*" element={<Navigate to={PATH_OF.chat} replace />} />
     </>
