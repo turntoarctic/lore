@@ -251,7 +251,7 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
     try {
       await chatStream(
         workspaceId,
-        { message: text, conversation_id: activeId, use_rag: useRag },
+        { message: text, conversation_id: activeId, use_rag: useRag, regenerate: false },
         {
           onToken: (content) => updateLast((m) => ({ ...m, content: m.content + content })),
           onToolCall: (name, args) =>
