@@ -5,6 +5,7 @@
  *  arrow. Planned tiles carry the badge instead of a count. */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import {
   Archive,
   ArrowUpRight,
@@ -17,15 +18,15 @@ import {
 import { FeaturePage, PageHeader, PAGE_SECTION_TITLE_CLASS, pageGridClass } from "@/components/layout/feature-page";
 import { listConversations } from "../chat/api";
 import { listDocuments } from "../knowledge/api";
-import type { AppView } from "@/lib/views";
+import { PATH_OF, type AppView } from "@/lib/views";
 
 interface Props {
-  onNavigate: (view: AppView) => void;
   workspaceId: string;
 }
 
-export default function ResourcesPage({ onNavigate, workspaceId }: Props) {
+export default function ResourcesPage({ workspaceId }: Props) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   // 每个入口独立取数:一个慢/失败不拖垮整块(参考页同款行为)
   const [chatCount, setChatCount] = useState<number | undefined>(undefined);
   const [docCount, setDocCount] = useState<number | undefined>(undefined);
@@ -75,7 +76,7 @@ export default function ResourcesPage({ onNavigate, workspaceId }: Props) {
                 <button
                   key={tile.view}
                   type="button"
-                  onClick={() => onNavigate(tile.view)}
+                  onClick={() => navigate(PATH_OF[tile.view])}
                   className="group relative flex flex-col rounded-xl border border-border bg-card p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-[0_6px_20px_-12px_rgba(0,0,0,0.25)]"
                 >
                   <div className="flex items-start gap-3">

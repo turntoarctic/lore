@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import {
   BrowserRouter,
   Navigate,
+  Outlet,
   Route,
   Routes,
   useLocation,
@@ -31,25 +32,10 @@ import AppSidebar from "./components/sidebar/app-sidebar";
 import { ChatRuntimeProvider } from "./context/chat-runtime";
 import { clearToken, fetchMe, getToken, logout } from "./lib/auth";
 import { createWorkspace, listWorkspaces } from "./lib/workspaces";
-import type { AppView } from "./lib/views";
+import { PATH_OF, type AppView } from "./lib/views";
 import type { AuthUser, WorkspaceInfo } from "./contracts";
 
 const WS_KEY = "lore-ws";
-
-/** AppView ↔ 路径(单一事实源;未知路径回落 chat) */
-const PATH_OF: Record<AppView, string> = {
-  chat: "/chat",
-  calendar: "/calendar",
-  kanban: "/kanban",
-  notebook: "/notebook",
-  learning: "/learning",
-  notes: "/notes",
-  "study-log": "/study-log",
-  practice: "/practice",
-  resources: "/resources",
-  knowledge: "/knowledge",
-  personalization: "/personalization",
-};
 
 function viewFromPathname(pathname: string): AppView {
   const seg = pathname.replace(/^\/+/, "");
@@ -60,9 +46,8 @@ function viewFromPathname(pathname: string): AppView {
 
 interface ConsoleProps {
   user: AuthUser;
-  wsId: string | null;
-  workspaces: WorkspaceInfo[] | null;
-  wsError: string | null;
+  wsId: string;
+  workspaces: WorkspaceInfo[];
   onSwitchWorkspace: (id: string) => void;
   onCreateWorkspace: (name: string) => Promise<WorkspaceInfo>;
   onLogout: () => void;
@@ -73,7 +58,6 @@ function Console({
   user,
   wsId,
   workspaces,
-  wsError,
   onSwitchWorkspace,
   onCreateWorkspace,
   onLogout,
@@ -87,17 +71,6 @@ function Console({
     if (location.pathname !== PATH_OF[view]) navigate(PATH_OF[view]);
   };
 
-  if (!wsId) {
-    return wsError ? (
-      <div
-        role="alert"
-        className="m-6 rounded-lg border border-destructive px-3 py-2 text-sm text-destructive"
-      >
-        {wsError}
-      </div>
-    ) : null;
-  }
-
   const PAGE_LABEL: Record<AppView, string> = {
     chat: t("nav.chat"),
     calendar: t("nav.calendar"),
@@ -110,33 +83,6 @@ function Console({
     "study-log": t("resources.journal"),
     practice: t("resources.question_bank"),
     personalization: t("nav.personalization"),
-  };
-
-  const renderPage = () => {
-    switch (page) {
-      case "chat":
-        return <ChatPage key={wsId} workspaceId={wsId} />;
-      case "calendar":
-        return <CalendarPage key={wsId} workspaceId={wsId} />;
-      case "kanban":
-        return <TaskBoardPage key={wsId} workspaceId={wsId} />;
-      case "notebook":
-        return <NotebookPage />;
-      case "learning":
-        return <LearningPage />;
-      case "resources":
-        return <ResourcesPage workspaceId={wsId} onNavigate={onNavigate} />;
-      case "knowledge":
-        return <KnowledgePage key={wsId} workspaceId={wsId} />;
-      case "notes":
-        return <NotesPage />;
-      case "study-log":
-        return <StudyLogPage />;
-      case "practice":
-        return <PracticePage />;
-      case "personalization":
-        return <PersonalizationPage />;
-    }
   };
 
   return (
@@ -156,8 +102,28 @@ function Console({
       }
       pageBar={<PageBar featureLabel={PAGE_LABEL[page]} />}
     >
-      <main className="h-full min-h-0">{renderPage()}</main>
+      <main className="h-full min-h-0"><Outlet /></main>
     </AppShell>
+  );
+}
+
+/** 登录后各视图的路由表;wsId 就绪(string)才生成 */
+function pageRoutes(wsId: string) {
+  return (
+    <>
+      <Route path={PATH_OF.chat} element={<ChatPage key={wsId} workspaceId={wsId} />} />
+      <Route path={PATH_OF.calendar} element={<CalendarPage key={wsId} workspaceId={wsId} />} />
+      <Route path={PATH_OF.kanban} element={<TaskBoardPage key={wsId} workspaceId={wsId} />} />
+      <Route path={PATH_OF.notebook} element={<NotebookPage />} />
+      <Route path={PATH_OF.learning} element={<LearningPage />} />
+      <Route path={PATH_OF.resources} element={<ResourcesPage key={wsId} workspaceId={wsId} />} />
+      <Route path={PATH_OF.knowledge} element={<KnowledgePage key={wsId} workspaceId={wsId} />} />
+      <Route path={PATH_OF.notes} element={<NotesPage />} />
+      <Route path={PATH_OF["study-log"]} element={<StudyLogPage />} />
+      <Route path={PATH_OF.practice} element={<PracticePage />} />
+      <Route path={PATH_OF.personalization} element={<PersonalizationPage />} />
+      <Route path="*" element={<Navigate to={PATH_OF.chat} replace />} />
+    </>
   );
 }
 
@@ -259,31 +225,41 @@ export default function App() {
               )
             }
           />
-          {/* 其余全部是登录后页面:未登录一律回 /login */}
-          <Route
-            path="/*"
-            element={
-              user ? (
-                <Console
-                  user={user}
-                  wsId={wsId}
-                  workspaces={workspaces}
-                  wsError={wsError}
-                  onSwitchWorkspace={switchWs}
-                  onCreateWorkspace={handleCreate}
-                  onLogout={() => {
-                    void logout();
-                    setUser(null);
-                    setWorkspaces(null);
-                    setWsId(null);
-                    setWsError(null);
-                  }}
-                />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
+          {/* 登录后页面:一视图一路由;未登录回 /login,已登录但工作区未就绪给提示 */}
+          {user && wsId ? (
+            <Route element={<Console
+              user={user}
+              wsId={wsId}
+              workspaces={workspaces ?? []}
+              onSwitchWorkspace={switchWs}
+              onCreateWorkspace={handleCreate}
+              onLogout={() => {
+                void logout();
+                setUser(null);
+                setWorkspaces(null);
+                setWsId(null);
+                setWsError(null);
+              }}
+            />}>
+              {pageRoutes(wsId)}
+            </Route>
+          ) : user ? (
+            <Route
+              path="*"
+              element={
+                wsError ? (
+                  <div
+                    role="alert"
+                    className="m-6 rounded-lg border border-destructive px-3 py-2 text-sm text-destructive"
+                  >
+                    {wsError}
+                  </div>
+                ) : null
+              }
+            />
+          ) : (
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          )}
         </Routes>
       </BrowserRouter>
     </ChatRuntimeProvider>

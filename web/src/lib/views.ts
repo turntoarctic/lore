@@ -34,3 +34,18 @@ export const CATEGORY_OF: Record<AppView, SidebarCategory> = {
 /** Sidebar tab definition (workspace tabs + account tabs). */
 export const WORKSPACE_TABS = ["chat", "learning", "resources"] as const;
 export const ACCOUNT_TABS = ["personalization"] as const;
+
+/** AppView ↔ 路径(单一事实源;未知路径回落 chat) */
+export const PATH_OF: Record<AppView, string> = {
+  chat: "/chat",
+  calendar: "/calendar",
+  kanban: "/kanban",
+  notebook: "/notebook",
+  learning: "/learning",
+  notes: "/notes",
+  "study-log": "/study-log",
+  practice: "/practice",
+  resources: "/resources",
+  knowledge: "/knowledge",
+  personalization: "/personalization",
+};
