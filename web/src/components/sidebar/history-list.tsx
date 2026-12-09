@@ -270,6 +270,7 @@ export default function HistoryList({
                     key={row.id}
                     role="button"
                     tabIndex={0}
+                    onClick={() => onSelect(row.id)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
@@ -277,8 +278,10 @@ export default function HistoryList({
                       }
                     }}
                     className={
-                      "group/session flex min-w-0 items-center gap-1.5 rounded-lg py-1.5 pl-1.5 pr-1 transition-colors text-foreground " +
-                      (isActive ? "bg-background/60" : "hover:bg-background/40")
+                      "group/session flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg py-1.5 pl-1.5 pr-1 transition-colors text-foreground " +
+                      (isActive
+                        ? "bg-muted font-medium hover:bg-muted"
+                        : "hover:bg-background/40")
                     }
                   >
                     {/* 12px 状态标记:流式=蓝点旋转,idle=琥珀圆环 */}
@@ -298,7 +301,7 @@ export default function HistoryList({
                         className={
                           "min-w-0 flex-1 truncate text-[12.5px] " +
                           (untitled ? "ly-breathing-text italic " : "") +
-                          isActive ? "text-foreground" : "text-foreground/85"
+                          (isActive ? "text-foreground" : "text-foreground/85")
                         }
                       >
                         {untitled ? t("sidebar.untitled") : row.title}
