@@ -6,9 +6,7 @@ settings:
 
 importers:
 
-  .: {}
-
-  web:
+  .:
     dependencies:
       '@radix-ui/react-collapsible':
         specifier: ^1.2.1
