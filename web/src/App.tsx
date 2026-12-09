@@ -102,7 +102,9 @@ function Console({
       }
       pageBar={<PageBar featureLabel={PAGE_LABEL[page]} />}
     >
-      <main className="h-full min-h-0"><Outlet /></main>
+      <main className="h-full min-h-0">
+        <Outlet />
+      </main>
     </AppShell>
   );
 }
@@ -111,13 +113,31 @@ function Console({
 function pageRoutes(wsId: string) {
   return (
     <>
-      <Route path={PATH_OF.chat} element={<ChatPage key={wsId} workspaceId={wsId} />} />
-      <Route path={PATH_OF.calendar} element={<CalendarPage key={wsId} workspaceId={wsId} />} />
-      <Route path={PATH_OF.kanban} element={<TaskBoardPage key={wsId} workspaceId={wsId} />} />
-      <Route path={PATH_OF.notebook} element={<NotebookPage />} />
+      <Route
+        path={PATH_OF.chat}
+        element={<ChatPage key={wsId} workspaceId={wsId} />}
+      />
+      <Route
+        path={PATH_OF.calendar}
+        element={<CalendarPage key={wsId} workspaceId={wsId} />}
+      />
+      <Route
+        path={PATH_OF.kanban}
+        element={<TaskBoardPage key={wsId} workspaceId={wsId} />}
+      />
+      <Route
+        path={PATH_OF.notebook}
+        element={<NotebookPage key={wsId} workspaceId={wsId} />}
+      />
       <Route path={PATH_OF.learning} element={<LearningPage />} />
-      <Route path={PATH_OF.resources} element={<ResourcesPage key={wsId} workspaceId={wsId} />} />
-      <Route path={PATH_OF.knowledge} element={<KnowledgePage key={wsId} workspaceId={wsId} />} />
+      <Route
+        path={PATH_OF.resources}
+        element={<ResourcesPage key={wsId} workspaceId={wsId} />}
+      />
+      <Route
+        path={PATH_OF.knowledge}
+        element={<KnowledgePage key={wsId} workspaceId={wsId} />}
+      />
       <Route path={PATH_OF.notes} element={<NotesPage />} />
       <Route path={PATH_OF["study-log"]} element={<StudyLogPage />} />
       <Route path={PATH_OF.practice} element={<PracticePage />} />
@@ -218,29 +238,29 @@ export default function App() {
           <Route
             path="/register"
             element={
-              user ? (
-                <Navigate to={PATH_OF.chat} replace />
-              ) : (
-                <RegisterRoute />
-              )
+              user ? <Navigate to={PATH_OF.chat} replace /> : <RegisterRoute />
             }
           />
           {/* 登录后页面:一视图一路由;未登录回 /login,已登录但工作区未就绪给提示 */}
           {user && wsId ? (
-            <Route element={<Console
-              user={user}
-              wsId={wsId}
-              workspaces={workspaces ?? []}
-              onSwitchWorkspace={switchWs}
-              onCreateWorkspace={handleCreate}
-              onLogout={() => {
-                void logout();
-                setUser(null);
-                setWorkspaces(null);
-                setWsId(null);
-                setWsError(null);
-              }}
-            />}>
+            <Route
+              element={
+                <Console
+                  user={user}
+                  wsId={wsId}
+                  workspaces={workspaces ?? []}
+                  onSwitchWorkspace={switchWs}
+                  onCreateWorkspace={handleCreate}
+                  onLogout={() => {
+                    void logout();
+                    setUser(null);
+                    setWorkspaces(null);
+                    setWsId(null);
+                    setWsError(null);
+                  }}
+                />
+              }
+            >
               {pageRoutes(wsId)}
             </Route>
           ) : user ? (
