@@ -25,12 +25,13 @@ async def _make_env(tmp_path):
     return factory, InMemoryVectorStore(), HashingEmbedder()
 
 
-async def test_chat_streams_tokens_and_done(app, client, default_wid) -> None:
+async def test_chat_streams_tokens_and_done(app, client, default_wid, auth) -> None:
     app.state.provider = FakeLLMProvider()
 
     response = await client.post(
         f"/api/workspaces/{default_wid}/chat",
         json={"message": "Hi there", "conversation_id": None, "use_rag": False},
+        headers=auth,
     )
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
@@ -50,12 +51,14 @@ async def test_chat_streams_tokens_and_done(app, client, default_wid) -> None:
     assert types.index("token") < types.index("done")
 
 
-async def test_chat_runs_tool_loop_offline(app, client, default_wid) -> None:
+async def test_chat_runs_tool_loop_offline(app, client, default_wid, auth) -> None:
     provider = FakeToolLLMProvider()
     app.state.provider = provider
 
     response = await client.post(
-        f"/api/workspaces/{default_wid}/chat", json={"message": "search for things"}
+        f"/api/workspaces/{default_wid}/chat",
+        json={"message": "search for things"},
+        headers=auth,
     )
     assert response.status_code == 200
     events = parse_sse(response.text)
@@ -69,7 +72,7 @@ async def test_chat_runs_tool_loop_offline(app, client, default_wid) -> None:
     assert events[-1]["type"] == "done"
 
 
-async def test_chat_error_surfaces_as_error_event(app, client, default_wid) -> None:
+async def test_chat_error_surfaces_as_error_event(app, client, default_wid, auth) -> None:
     class ExplodingProvider:
         async def stream_completion(self, *, system, messages, tools):  # noqa: ANN001
             raise RuntimeError("no api key configured")
@@ -78,7 +81,9 @@ async def test_chat_error_surfaces_as_error_event(app, client, default_wid) -> N
     app.state.provider = ExplodingProvider()
 
     response = await client.post(
-        f"/api/workspaces/{default_wid}/chat", json={"message": "Hi", "use_rag": False}
+        f"/api/workspaces/{default_wid}/chat",
+        json={"message": "Hi", "use_rag": False},
+        headers=auth,
     )
     assert response.status_code == 200
     events = parse_sse(response.text)

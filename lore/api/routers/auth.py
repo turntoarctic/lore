@@ -1,9 +1,15 @@
-"""Auth endpoints: register (closed), login, logout, me."""
+"""Auth endpoints: register (closed), login, logout, me + get_current_user dependency.
 
-from fastapi import APIRouter, HTTPException, Request
+get_current_user is THE auth seam for every business route: depend on it
+(or on anything that chains it, like get_workspace_or_404) and unauthenticated
+requests 401 before any domain logic runs.
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from lore.api.contracts import AuthUser, LoginRequest, LoginResponse
 from lore.auth import service as auth_service
+from lore.db.models import User
 
 router = APIRouter()
 
@@ -11,6 +17,15 @@ router = APIRouter()
 def _bearer_token(request: Request) -> str:
     header = request.headers.get("authorization", "")
     return header[7:].strip() if header.lower().startswith("bearer ") else ""
+
+
+async def get_current_user(request: Request) -> User:
+    """Resolve the Bearer token to a User; 401 when missing or unknown."""
+    async with request.app.state.session_factory() as session:
+        user = await auth_service.user_for_token(session, _bearer_token(request))
+    if user is None:
+        raise HTTPException(status_code=401, detail="not authenticated")
+    return user
 
 
 @router.post("/auth/register")

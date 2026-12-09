@@ -8,6 +8,7 @@ class WorkspaceInfo(BaseModel):
 
     id: str
     name: str
+    user_id: str | None  # NULL = 内置默认区(共享兜底)
     is_default: bool
     created_at: datetime
 

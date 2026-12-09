@@ -17,6 +17,10 @@ class Workspace(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
+    # NULL = 内置默认区(共享兜底,任何登录用户可见可用);个人区必挂 owner
+    user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id"), index=True, nullable=True
+    )
     is_default: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -41,6 +45,8 @@ class Conversation(Base):
     workspace_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("workspaces.id"), index=True, nullable=False
     )
+    # 会话标题:首条用户消息截断;重命名端点可改,None 时前端回退显示时间
+    title: Mapped[str | None] = mapped_column(String(256), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

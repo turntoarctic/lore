@@ -62,12 +62,14 @@ async def test_research_search_does_not_leak_other_workspace_documents(tmp_path)
     assert "sky.txt" in tool_result_a["content"]
 
 
-async def test_research_runs_tool_loop_and_completes(app, client, default_wid) -> None:
+async def test_research_runs_tool_loop_and_completes(app, client, default_wid, auth) -> None:
     provider = FakeToolLLMProvider()
     app.state.provider = provider
 
     response = await client.post(
-        f"/api/workspaces/{default_wid}/research", json={"question": "what is in the docs?"}
+        f"/api/workspaces/{default_wid}/research",
+        json={"question": "what is in the docs?"},
+        headers=auth,
     )
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
@@ -86,7 +88,7 @@ async def test_research_runs_tool_loop_and_completes(app, client, default_wid) -
     assert "conversation_id" not in done  # research is one-shot, no conversation
 
 
-async def test_research_error_surfaces_as_error_event(app, client, default_wid) -> None:
+async def test_research_error_surfaces_as_error_event(app, client, default_wid, auth) -> None:
     class ExplodingProvider:
         async def stream_completion(self, *, system, messages, tools):  # noqa: ANN001
             raise RuntimeError("llm unavailable")
@@ -95,7 +97,7 @@ async def test_research_error_surfaces_as_error_event(app, client, default_wid) 
     app.state.provider = ExplodingProvider()
 
     response = await client.post(
-        f"/api/workspaces/{default_wid}/research", json={"question": "q"}
+        f"/api/workspaces/{default_wid}/research", json={"question": "q"}, headers=auth
     )
     assert response.status_code == 200
     events = parse_sse(response.text)
