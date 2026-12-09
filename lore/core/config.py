@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     chunk_overlap: int = 100
     database_url: str = "sqlite+aiosqlite:///./lore.db"
     max_agent_iterations: int = 8
+    # 聊天开场建议词,逗号分隔;空 = 无建议
+    chat_starters: str = ""
 
 
 @lru_cache

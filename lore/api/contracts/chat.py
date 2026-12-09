@@ -7,6 +7,7 @@ class ChatRequest(BaseModel):
     message: str
     conversation_id: str | None = None
     use_rag: bool = False
+    regenerate: bool = False
 
 
 class ConversationInfo(BaseModel):
@@ -36,3 +37,11 @@ class MessageInfo(BaseModel):
 
 class MessageList(BaseModel):
     items: list[MessageInfo]
+
+
+class EditMessageRequest(BaseModel):
+    content: str
+
+
+class SuggestionList(BaseModel):
+    items: list[str]
