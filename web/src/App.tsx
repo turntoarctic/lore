@@ -15,6 +15,7 @@ import {
 } from "react-router-dom";
 import ChatPage from "./pages/chat/ChatPage";
 import KnowledgePage from "./pages/knowledge/KnowledgePage";
+import ChatHistoryPage from "./pages/chat-history/ChatHistoryPage";
 import LearningPage from "./pages/learning/LearningPage";
 import ResourcesPage from "./pages/resources/ResourcesPage";
 import CalendarPage from "./pages/calendar/CalendarPage";
@@ -79,6 +80,7 @@ function Console({
     learning: t("nav.learning"),
     resources: t("nav.resources"),
     knowledge: t("nav.knowledge"),
+    "chat-history": t("resources.chat_history"),
     notes: t("resources.notes"),
     "study-log": t("resources.journal"),
     practice: t("resources.question_bank"),
@@ -137,6 +139,10 @@ function pageRoutes(wsId: string) {
       <Route
         path={PATH_OF.knowledge}
         element={<KnowledgePage key={wsId} workspaceId={wsId} />}
+      />
+      <Route
+        path={PATH_OF["chat-history"]}
+        element={<ChatHistoryPage key={wsId} workspaceId={wsId} />}
       />
       <Route path={PATH_OF.notes} element={<NotesPage />} />
       <Route path={PATH_OF["study-log"]} element={<StudyLogPage />} />

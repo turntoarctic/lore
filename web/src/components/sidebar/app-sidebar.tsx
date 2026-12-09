@@ -322,7 +322,7 @@ export default function AppSidebar({
               <div className="flex flex-col">
                 {[
                   {
-                    view: "chat" as AppView,
+                    view: "chat-history" as AppView,
                     labelKey: "resources.chat_history",
                     icon: MessageCircle,
                   },

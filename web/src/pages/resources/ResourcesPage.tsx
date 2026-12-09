@@ -49,7 +49,7 @@ export default function ResourcesPage({ workspaceId }: Props) {
   }, [workspaceId]);
 
   const liveTiles = [
-    { view: "chat" as AppView, labelKey: "resources.chat_history", unitKey: "resources.unit_conversations", icon: History, count: chatCount, blurbKey: "resources.chat_history_blurb" },
+    { view: "chat-history" as AppView, labelKey: "resources.chat_history", unitKey: "resources.unit_conversations", icon: History, count: chatCount, blurbKey: "resources.chat_history_blurb" },
     { view: "knowledge" as AppView, labelKey: "resources.knowledge_center", unitKey: "resources.unit_documents", icon: BookOpen, count: docCount, blurbKey: "resources.knowledge_blurb" },
   ];
   const plannedTiles = [

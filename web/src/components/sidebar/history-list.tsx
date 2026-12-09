@@ -18,28 +18,19 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SessionIdleDot } from "./shelf-icons";
 import { exactTime, relativeTime } from "@/lib/relative-time";
+import {
+  BUCKET_ORDER,
+  bucketOf,
+  filterSortConversations,
+  loadSortMode,
+  type DayBucket,
+  type SortMode,
+  SORT_KEY,
+} from "@/lib/history-model";
 import type { ConversationInfo } from "../../contracts";
 import { deleteConversation, renameConversation } from "../../pages/chat/api";
 
-// DeepTutor 的日历桶:今天 / 一周内 / 更早(本地日轴计算)
-
-type DayBucket = "today" | "week" | "earlier";
-
-function bucketOf(createdAt: string): DayBucket {
-  const date = new Date(createdAt);
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (date >= startOfToday) return "today";
-  const weekAgo = new Date(startOfToday);
-  weekAgo.setDate(weekAgo.getDate() - 7);
-  if (date >= weekAgo) return "week";
-  return "earlier";
-}
-
-const BUCKET_ORDER: DayBucket[] = ["today", "week", "earlier"];
-
-const SORT_KEY = "lore-record-sort";
-type SortMode = "latest" | "earliest";
+// DeepTutor 的日历桶(今天/一周内/更早)与排序/搜索逻辑抽到 lib/history-model.ts 供页面共用
 
 interface HistoryListProps {
   workspaceId: string;
@@ -65,31 +56,17 @@ export default function HistoryList({
   const [query, setQuery] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [sort, setSort] = useState<SortMode>(
-    () => (localStorage.getItem(SORT_KEY) === "earliest" ? "earliest" : "latest"),
-  );
+  const [sort, setSort] = useState<SortMode>(() => loadSortMode());
 
   const pickSort = (mode: SortMode) => {
     setSort(mode);
     localStorage.setItem(SORT_KEY, mode);
   };
 
-  const filtered = useMemo(() => {
-    const rows = conversations ?? [];
-    const needle = query.trim().toLowerCase();
-    const matched = needle
-      ? rows.filter((row) =>
-          (row.title ?? "").toLowerCase().includes(needle) ||
-            exactTime(row.created_at).toLowerCase().includes(needle),
-        )
-      : rows;
-    const sorted = [...matched].sort((a, b) =>
-      sort === "latest"
-        ? new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        : new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-    );
-    return sorted;
-  }, [conversations, query, sort]);
+  const filtered = useMemo(
+    () => filterSortConversations(conversations ?? [], query, sort),
+    [conversations, query, sort],
+  );
 
   const groups = useMemo(() => {
     const out = new Map<DayBucket, ConversationInfo[]>();

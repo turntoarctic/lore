@@ -13,6 +13,7 @@ export type AppView =
   | "practice"
   | "resources"
   | "knowledge"
+  | "chat-history"
   | "personalization";
 
 export type SidebarCategory = "chat" | "learning" | "resources" | "personalization";
@@ -28,6 +29,7 @@ export const CATEGORY_OF: Record<AppView, SidebarCategory> = {
   practice: "resources",
   resources: "resources",
   knowledge: "resources",
+  "chat-history": "resources",
   personalization: "personalization",
 };
 
@@ -47,5 +49,6 @@ export const PATH_OF: Record<AppView, string> = {
   practice: "/practice",
   resources: "/resources",
   knowledge: "/knowledge",
+  "chat-history": "/chat-history",
   personalization: "/personalization",
 };

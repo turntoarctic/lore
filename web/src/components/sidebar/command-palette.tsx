@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { ClipboardList, Database, MessageSquare, Search, SquarePen } from "lucide-react";
+import { ClipboardList, Database, History, MessageSquare, Search, SquarePen } from "lucide-react";
 import type { ConversationInfo } from "../../contracts";
 import { PATH_OF } from "../../lib/views";
 
@@ -22,7 +22,7 @@ interface Row {
   key: string;
   label: string;
   hint?: string;
-  icon: "new" | "chat" | "knowledge" | "practice" | "conversation";
+  icon: "new" | "chat" | "knowledge" | "practice" | "history" | "conversation";
   run: () => void;
 }
 
@@ -56,6 +56,7 @@ export default function CommandPalette({
         { key: "open-kb", label: t("palette.open_knowledge"), icon: "knowledge", run: onOpenKnowledge },
         // 题库跳转:palette 不经 sidebar 传参,直接走路由(AppSidebar 无需加 prop)
         { key: "open-practice", label: t("palette.open_practice"), icon: "practice", run: () => navigate(PATH_OF.practice) },
+        { key: "open-chat-history", label: t("palette.open_chat_history"), icon: "history", run: () => navigate(PATH_OF["chat-history"]) },
       ] as Row[]
     ).filter((row) => !needle || hit(row.label));
     const conversationRows: Row[] = (conversations ?? [])
@@ -116,6 +117,7 @@ export default function CommandPalette({
     if (icon === "chat") return <MessageSquare size={15} strokeWidth={1.7} />;
     if (icon === "knowledge") return <Database size={15} strokeWidth={1.7} />;
     if (icon === "practice") return <ClipboardList size={15} strokeWidth={1.7} />;
+    if (icon === "history") return <History size={15} strokeWidth={1.7} />;
     return <MessageSquare size={15} strokeWidth={1.7} className="opacity-70" />;
   };
 
