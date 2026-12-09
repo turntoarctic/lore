@@ -61,8 +61,6 @@ interface AppSidebarProps {
   onCreateWorkspace: (name: string) => Promise<WorkspaceInfo>;
   user: AuthUser;
   onLogout: () => void;
-  /** 仅重置会话视图;会话态由 runtime 管理 */
-  onNewChat: () => void;
 }
 
 const RAIL_KEY = "lore-sidebar-collapsed";
@@ -100,7 +98,6 @@ export default function AppSidebar({
   onCreateWorkspace,
   user,
   onLogout,
-  onNewChat,
 }: AppSidebarProps) {
   const { t } = useTranslation();
   const { isMobile } = useDevice();
@@ -128,7 +125,6 @@ export default function AppSidebar({
     drawer?.close();
     runtime.setActiveId(null);
     onNavigate("chat");
-    onNewChat();
   };
 
   const selectConversation = (id: string) => {

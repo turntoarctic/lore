@@ -82,7 +82,10 @@ function Console({
   const navigate = useNavigate();
   const location = useLocation();
   const page = viewFromPathname(location.pathname);
-  const onNavigate = (view: AppView) => navigate(PATH_OF[view]);
+  // 同路径不重复 push,否则历史栈堆积相同条目,Back 按了没反应
+  const onNavigate = (view: AppView) => {
+    if (location.pathname !== PATH_OF[view]) navigate(PATH_OF[view]);
+  };
 
   if (!wsId) {
     return wsError ? (
@@ -149,7 +152,6 @@ function Console({
           onCreateWorkspace={onCreateWorkspace}
           user={user}
           onLogout={onLogout}
-          onNewChat={() => navigate(PATH_OF.chat)}
         />
       }
       pageBar={<PageBar featureLabel={PAGE_LABEL[page]} />}
@@ -165,7 +167,7 @@ function LoginRoute({ onLogin }: { onLogin: (u: AuthUser) => void }) {
     <LoginPage
       onLogin={(u) => {
         onLogin(u);
-        navigate(PATH_OF.chat);
+        navigate(PATH_OF.chat, { replace: true });
       }}
       onSwitchRegister={() => navigate("/register")}
     />
