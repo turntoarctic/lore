@@ -208,20 +208,27 @@ async def test_edit_user_message_updates_content_and_truncates_tail(
     assert len(items) == 4
     assert items[0]["role"] == "user"
 
+    # edit a NON-FIRST user message to pin the response body to that message
+    target = items[2]
+    assert target["role"] == "user"
     response = await client.patch(
-        f"/api/workspaces/{default_wid}/conversations/{cid}/messages/{items[0]['id']}",
+        f"/api/workspaces/{default_wid}/conversations/{cid}/messages/{target['id']}",
         json={"content": "edited question"},
         headers=auth,
     )
     assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == target["id"]
+    assert body["content"] == "edited question"
+    assert body["role"] == "user"
 
     listing = await client.get(
         f"/api/workspaces/{default_wid}/conversations/{cid}/messages", headers=auth
     )
     remaining = listing.json()["items"]
-    assert len(remaining) == 1
-    assert remaining[0]["role"] == "user"
-    assert remaining[0]["content"] == "edited question"
+    assert len(remaining) == 3
+    assert remaining[-1]["id"] == target["id"]
+    assert remaining[-1]["content"] == "edited question"
 
 
 async def test_edit_rejects_assistant_message(app, client, default_wid, auth) -> None:
@@ -362,12 +369,13 @@ async def test_message_edit_and_delete_are_workspace_scoped(tmp_path) -> None:
         await session.commit()
 
     async with factory() as session:
-        assert await edit_user_message(session, "ws-b", cid, "m1", "hacked") is False
+        assert await edit_user_message(session, "ws-b", cid, "m1", "hacked") is None
         assert await delete_message_from(session, "ws-b", cid, "m1") is False
         assert await delete_message_from(session, "ws-a", cid, "missing") is False
 
     async with factory() as session:
-        assert await edit_user_message(session, "ws-a", cid, "m1", "rewritten") is True
+        edited = await edit_user_message(session, "ws-a", cid, "m1", "rewritten")
+        assert edited is not None and edited.id == "m1"
         rows = list((await session.execute(select(Message))).scalars())
         assert [m.content for m in rows] == ["rewritten"]
 

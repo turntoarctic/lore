@@ -159,22 +159,23 @@ async def edit_user_message(
     conversation_id: str,
     message_id: str,
     content: str,
-) -> bool:
-    """仅 user 角色可编辑:更新内容并删除其后所有消息;跨区/不存在/非 user 返回 False。"""
+) -> Message | None:
+    """仅 user 角色可编辑:更新内容并删除其后所有消息,返回被编辑的消息;
+    跨区/不存在/非 user 返回 None。"""
     messages = await get_conversation_messages(session, workspace_id, conversation_id)
     if messages is None:
-        return False
+        return None
     index = next(
         (i for i, m in enumerate(messages) if m.id == message_id and m.role == "user"),
         None,
     )
     if index is None:
-        return False
+        return None
     messages[index].content = content
     for message in messages[index + 1 :]:
         await session.delete(message)
     await session.commit()
-    return True
+    return messages[index]
 
 
 async def delete_message_from(

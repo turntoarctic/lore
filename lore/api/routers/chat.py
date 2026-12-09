@@ -136,12 +136,9 @@ async def edit_message(
         edited = await chat_service.edit_user_message(
             session, workspace.id, cid, mid, body.content
         )
-        if not edited:
-            raise HTTPException(status_code=404, detail="message not found")
-        messages = await chat_service.get_conversation_messages(session, workspace.id, cid)
-    if not messages:
+    if edited is None:
         raise HTTPException(status_code=404, detail="message not found")
-    return MessageInfo.model_validate(messages[0])
+    return MessageInfo.model_validate(edited)
 
 
 @router.delete("/workspaces/{wid}/conversations/{cid}/messages/{mid}", status_code=204)
