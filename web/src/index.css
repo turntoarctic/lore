@@ -118,12 +118,12 @@
   padding: 2px 8px 8px;
 }
 .ly-category-strip .ly-category-tab {
-  flex: 1 1 0;
+  flex: 0 0 auto;
   min-width: 34px;
   height: 34px;
   justify-content: center;
   gap: 6px;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 /* DT 同款:侧栏 ≤240px 时 tab 压缩 */
 .ly-sidebar-cq {
