@@ -1,11 +1,7 @@
-/** Chat feature API：SSE 流式对话（/api/chat）。 */
-import type {
-  ChatEvent,
-  ChatRequest,
-  ChatStreamHandlers,
-  ResearchRequest,
-} from "../../contracts";
-import { BASE } from "../../lib/api-client";
+/** SSE 共享基础设施：通用流式请求 + research 流（research 页面归来时建 pages/research/ 再收编）。 */
+import i18n from "../i18n";
+import type { ChatEvent, ChatStreamHandlers, ResearchRequest } from "../contracts";
+import { BASE } from "./api-client";
 
 /** 解析单个 SSE 块中所有 "data: " 行并按类型分发 */
 function emitBlock(block: string, handlers: ChatStreamHandlers): void {
@@ -57,7 +53,7 @@ export async function streamSse(
     body: JSON.stringify(body),
     signal,
   });
-  if (!res.ok || !res.body) throw new Error(`请求失败: HTTP ${res.status}`);
+  if (!res.ok || !res.body) throw new Error(i18n.t("lib.request_failed", { status: res.status }));
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -78,20 +74,12 @@ export async function streamSse(
   }
 }
 
-/** 流式聊天 */
-export function chatStream(
-  body: ChatRequest,
-  handlers: ChatStreamHandlers,
-  signal: AbortSignal,
-): Promise<void> {
-  return streamSse("/chat", body, handlers, signal);
-}
-
 /** 流式研究（deep research agent，多轮检索后综合引用报告） */
 export function researchStream(
+  workspaceId: string,
   body: ResearchRequest,
   handlers: ChatStreamHandlers,
   signal: AbortSignal,
 ): Promise<void> {
-  return streamSse("/research", body, handlers, signal);
+  return streamSse(`/workspaces/${encodeURIComponent(workspaceId)}/research`, body, handlers, signal);
 }

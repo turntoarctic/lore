@@ -22,10 +22,18 @@ async def stream_research(
     provider: LLMProvider,
     store: VectorStore,
     embedder: EmbeddingProvider,
+    workspace_id: str,
     question: str,
 ) -> AsyncIterator[dict[str, Any]]:
     """Yield SSE-ready event dicts for one research run."""
-    agent = build_agent("research", provider=provider, store=store, embedder=embedder, settings=settings)
+    agent = build_agent(
+        "research",
+        provider=provider,
+        store=store,
+        embedder=embedder,
+        settings=settings,
+        workspace_id=workspace_id,
+    )
     message_id = str(uuid.uuid4())
 
     parts: list[str] = []

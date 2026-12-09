@@ -26,15 +26,22 @@ async def stream_chat(
     provider: LLMProvider,
     store: VectorStore,
     embedder: EmbeddingProvider,
+    workspace_id: str,
     message: str,
     conversation_id: str | None,
     use_rag: bool,
 ) -> AsyncIterator[dict[str, Any]]:
     """Yield SSE-ready event dicts; the route only serializes them."""
-    agent: Agent = build_agent("chat", provider=provider, store=store, embedder=embedder, settings=settings)
-
     async with session_factory() as session:
-        conversation = await _get_or_create_conversation(session, conversation_id)
+        conversation = await _get_or_create_conversation(session, conversation_id, workspace_id)
+        agent: Agent = build_agent(
+            "chat",
+            provider=provider,
+            store=store,
+            embedder=embedder,
+            settings=settings,
+            workspace_id=conversation.workspace_id,
+        )
         session.add(
             Message(
                 id=str(uuid.uuid4()),
@@ -48,7 +55,7 @@ async def stream_chat(
 
         system = agent.system_prompt
         if use_rag:
-            hits = await retrieve(store, embedder, message, settings.vector_top_k)
+            hits = await retrieve(store, embedder, message, settings.vector_top_k, workspace_id=conversation.workspace_id)
             yield {
                 "type": "citations",
                 "sources": [
@@ -95,13 +102,16 @@ async def stream_chat(
 
 
 async def _get_or_create_conversation(
-    session: AsyncSession, conversation_id: str | None
+    session: AsyncSession, conversation_id: str | None, workspace_id: str
 ) -> Conversation:
     if conversation_id:
         existing = await session.get(Conversation, conversation_id)
-        if existing is not None:
+        # 查不到或不属于当前区 → 一律静默新建当前区会话,绝不跨区续聊
+        if existing is not None and existing.workspace_id == workspace_id:
             return existing
-    conversation = Conversation(id=str(uuid.uuid4()), created_at=utcnow())
+    conversation = Conversation(
+        id=str(uuid.uuid4()), created_at=utcnow(), workspace_id=workspace_id
+    )
     session.add(conversation)
     return conversation
 

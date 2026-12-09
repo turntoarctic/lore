@@ -1,4 +1,7 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { chatStream } from "./api";
 import type { Citation } from "../../contracts";
 
@@ -19,7 +22,8 @@ interface ChatMessage {
 let nextId = 0;
 const newId = () => `msg-${++nextId}`;
 
-export default function ChatPage() {
+export default function ChatPage({ workspaceId }: { workspaceId: string }) {
+  const { t } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [useRag, setUseRag] = useState(false);
@@ -51,6 +55,7 @@ export default function ChatPage() {
     abortRef.current = controller;
     try {
       await chatStream(
+        workspaceId,
         { message: text, conversation_id: conversationId, use_rag: useRag },
         {
           onToken: (content) => updateLast((m) => ({ ...m, content: m.content + content })),
@@ -82,15 +87,15 @@ export default function ChatPage() {
   return (
     <div className="flex flex-col gap-4">
       {error && (
-        <div className="rounded-lg border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-300">
+        <div role="alert" className="rounded-lg border border-destructive px-3 py-2 text-sm text-destructive">
           {error}
         </div>
       )}
 
-      <div className="min-h-[60vh] max-h-[70vh] space-y-4 overflow-y-auto rounded-xl border border-gray-800 bg-gray-900/40 p-4">
+      <div className="min-h-[60vh] max-h-[70vh] space-y-4 overflow-y-auto rounded-xl border p-4">
         {messages.length === 0 && (
-          <div className="flex h-full items-center justify-center py-24 text-gray-500">
-            开始你的第一条消息
+          <div className="flex h-full items-center justify-center py-24 text-muted-foreground">
+            {t("chat.empty")}
           </div>
         )}
         {messages.map((m) => (
@@ -101,26 +106,28 @@ export default function ChatPage() {
             <div
               className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${
                 m.role === "user"
-                  ? "bg-blue-600 text-white"
-                  : "bg-gray-800 text-gray-100"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-foreground"
               }`}
             >
               {m.role === "assistant" &&
-                m.tools.map((t, i) => (
+                m.tools.map((step, i) => (
                   <div
                     key={i}
-                    className="mb-2 rounded-lg bg-gray-900/70 px-2 py-1 text-xs text-gray-400"
+                    className="mb-2 rounded-lg bg-background/70 px-2 py-1 text-xs text-muted-foreground"
                   >
-                    <span className="text-amber-400">调用工具 {t.name}</span>
-                    {t.result !== undefined && (
+                    <span>{t("chat.tool_call", { name: step.name })}</span>
+                    {step.result !== undefined && (
                       <span className="ml-2 break-all">
-                        {t.result.length > 120 ? `${t.result.slice(0, 120)}…` : t.result}
+                        {step.result.length > 120
+                          ? `${step.result.slice(0, 120)}…`
+                          : step.result}
                       </span>
                     )}
                   </div>
                 ))}
               {m.role === "assistant" && m.content === "" && streaming && (
-                <span className="animate-pulse text-gray-500">正在思考…</span>
+                <span className="animate-pulse text-muted-foreground">{t("chat.thinking")}</span>
               )}
               <div className="whitespace-pre-wrap break-words">{m.content}</div>
               {m.role === "assistant" && m.citations.length > 0 && (
@@ -129,7 +136,7 @@ export default function ChatPage() {
                     <span
                       key={i}
                       title={c.snippet}
-                      className="cursor-help rounded-full bg-cyan-900/60 px-2 py-0.5 text-xs text-cyan-300"
+                      className="cursor-help rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
                     >
                       {c.filename} · {c.score.toFixed(2)}
                     </span>
@@ -148,37 +155,38 @@ export default function ChatPage() {
         }}
         className="flex items-center gap-3"
       >
-        <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm text-gray-400">
+        <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={useRag}
             onChange={(e) => setUseRag(e.target.checked)}
-            className="accent-blue-500"
+            className="accent-primary"
           />
-          知识库检索
+          {t("chat.use_rag")}
         </label>
-        <input
+        <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="输入消息，回车发送…"
-          className="min-w-0 flex-1 rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm outline-none focus:border-blue-500"
+          placeholder={t("chat.input_placeholder")}
+          className="min-w-0 flex-1"
         />
         {streaming ? (
-          <button
+          <Button
             type="button"
             onClick={() => abortRef.current?.abort()}
-            className="shrink-0 rounded-lg bg-red-600 px-4 py-2 text-sm hover:bg-red-500"
+            variant="destructive"
+            className="shrink-0"
           >
-            停止
-          </button>
+            {t("chat.stop")}
+          </Button>
         ) : (
-          <button
+          <Button
             type="submit"
             disabled={!input.trim()}
-            className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-500 disabled:opacity-40"
+            className="shrink-0"
           >
-            发送
-          </button>
+            {t("chat.send")}
+          </Button>
         )}
       </form>
     </div>

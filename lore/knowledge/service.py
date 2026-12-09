@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lore.core.config import Settings
@@ -18,6 +18,7 @@ async def upload_document(
     store: VectorStore,
     embedder: EmbeddingProvider,
     settings: Settings,
+    workspace_id: str,
     filename: str,
     content: str,
 ) -> Document:
@@ -27,6 +28,7 @@ async def upload_document(
         content=content,
         chunk_count=0,
         created_at=utcnow(),
+        workspace_id=workspace_id,
     )
     session.add(doc)
     await session.flush()  # assign row before ingest so id is stable
@@ -34,6 +36,7 @@ async def upload_document(
         store=store,
         embedder=embedder,
         doc_id=doc.id,
+        workspace_id=workspace_id,
         filename=filename,
         content=content,
         chunk_size=settings.chunk_size,
@@ -43,17 +46,22 @@ async def upload_document(
     return doc
 
 
-async def list_documents(session: AsyncSession) -> list[Document]:
-    result = await session.execute(select(Document).order_by(Document.created_at))
+async def list_documents(session: AsyncSession, workspace_id: str) -> list[Document]:
+    result = await session.execute(
+        select(Document)
+        .where(Document.workspace_id == workspace_id)
+        .order_by(Document.created_at)
+    )
     return list(result.scalars())
 
 
 async def delete_document(
-    session: AsyncSession, *, store: VectorStore, doc_id: str
+    session: AsyncSession, *, store: VectorStore, doc_id: str, workspace_id: str
 ) -> bool:
-    result = await session.execute(delete(Document).where(Document.id == doc_id))
-    removed = (result.rowcount or 0) > 0  # ty: ignore[missing-attribute] (execute returns CursorResult at runtime)
+    row = await session.get(Document, doc_id)
+    if row is None or row.workspace_id != workspace_id:
+        return False
+    await session.delete(row)
     await session.commit()
-    if removed:
-        store.remove_document(doc_id)
-    return removed
+    store.remove_document(doc_id)
+    return True

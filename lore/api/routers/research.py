@@ -1,19 +1,25 @@
-"""POST /api/research — SSE stream of a deep-research run over the knowledge base."""
+"""POST /api/workspaces/{wid}/research — SSE stream of a deep-research run over that workspace."""
 
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from lore.api.contracts.research import ResearchRequest
+from lore.api.routers.workspaces import get_workspace_or_404
 from lore.core.stream import SSE_HEADERS, sse
+from lore.db.models import Workspace
 from lore.research.service import stream_research
 
 router = APIRouter()
 
 
-@router.post("/research")
-async def research(body: ResearchRequest, request: Request) -> StreamingResponse:
+@router.post("/workspaces/{wid}/research")
+async def research(
+    body: ResearchRequest,
+    request: Request,
+    workspace: Workspace = Depends(get_workspace_or_404),
+) -> StreamingResponse:
     app = request.app
 
     async def event_source() -> AsyncIterator[str]:
@@ -23,6 +29,7 @@ async def research(body: ResearchRequest, request: Request) -> StreamingResponse
                 provider=app.state.provider,
                 store=app.state.store,
                 embedder=app.state.embedder,
+                workspace_id=workspace.id,
                 question=body.question,
             ):
                 yield sse(event)

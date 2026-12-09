@@ -10,15 +10,18 @@ from lore.rag.vectorstore import VectorStore
 
 
 def build_rag_search_tool(
-    store: VectorStore, embedder: EmbeddingProvider, settings: Settings
+    store: VectorStore,
+    embedder: EmbeddingProvider,
+    settings: Settings,
+    workspace_id: str,
 ) -> Tool:
-    """Wrap the RAG retriever as a callable agent tool."""
+    """Wrap the RAG retriever as a callable agent tool, scoped to one workspace."""
 
     async def handler(args: dict[str, Any]) -> str:
         query = str(args.get("query", "")).strip()
         if not query:
             return "Tool error: 'query' is required"
-        hits = await retrieve(store, embedder, query, settings.vector_top_k)
+        hits = await retrieve(store, embedder, query, settings.vector_top_k, workspace_id=workspace_id)
         if not hits:
             return "No matching passages found in the uploaded documents."
         return "\n\n".join(

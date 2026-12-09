@@ -14,14 +14,15 @@ def build_agent(
     store: VectorStore,
     embedder: EmbeddingProvider,
     settings: Settings,
+    workspace_id: str,
 ) -> Agent:
     """Build an agent by kind. Register new kinds here (one line each)."""
     if kind == "chat":
         from lore.agents.chat import build_chat_agent
 
-        return build_chat_agent(provider, store, embedder, settings)
+        return build_chat_agent(provider, store, embedder, settings, workspace_id=workspace_id)
     if kind == "research":
         from lore.agents.research import build_research_agent
 
-        return build_research_agent(provider, store, embedder, settings)
+        return build_research_agent(provider, store, embedder, settings, workspace_id=workspace_id)
     raise ValueError(f"unknown agent kind: {kind!r}")
