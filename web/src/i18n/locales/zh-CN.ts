@@ -147,6 +147,8 @@ const zhCN = {
   "calendar.today": "今天",
   "calendar.view_month": "月",
   "calendar.view_agenda": "日程",
+  "calendar.view_week": "周",
+  "calendar.view_day": "日",
   "calendar.all_day": "全天",
   "calendar.new_event": "新建日程",
   "calendar.edit_event": "编辑日程",

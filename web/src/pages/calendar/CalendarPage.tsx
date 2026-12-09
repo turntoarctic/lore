@@ -1,8 +1,8 @@
 /** 学习日历:真实月网格 + 后端日程事件。月视图格子按日挂事件(all-day
  *  通栏色条 / 定时事件「时间 + 标题」chip,超出折叠 +N 跳日程视图),点
  *  空白建事件、点色条改事件(EventEditor 弹窗);日程视图把当月事件按日
- *  分组。取数窗口 = 当月首尾各放宽 6 天(月边界事件也能渲染),换月/换
- *  工作区重取。 */
+ *  分组。取数窗口盖住整张 42 格网格(尾部格子在月末 +6 天之外),换月/
+ *  换工作区重取。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
@@ -13,7 +13,7 @@ import {
   pageActionClass,
 } from "@/components/layout/feature-page";
 import EventEditor from "./EventEditor";
-import { createEvent, dayKey, deleteEvent, listEvents, startOfDay, updateEvent, type EventDraft } from "./api";
+import { createEvent, dayKey, deleteEvent, listEvents, parseDateTime, startOfDay, updateEvent, type EventDraft } from "./api";
 
 const MAX_CHIPS = 3; // 每格最多平铺的事件数,超出折叠 +N
 const DEFAULT_COLOR = "#3d8fb8";
@@ -52,14 +52,17 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
     return out;
   }, [cursor]);
 
-  // 取数窗口:当月首尾各放宽 6 天(网格起点距 1 号最多 6 天),覆盖整张网格
+  // 取数窗口:网格 42 格 = 1 号 − 首周偏移 起、+41 天止;from 再放宽到
+  // 1 号 −6 天(网格起点),to 必须盖到网格末格(只按月末 +6 会漏尾部格子)
   const range = useMemo(() => {
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
-    const last = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+    const firstWeekday = (first.getDay() + 6) % 7; // Mon=0
+    const gridStart = new Date(first);
+    gridStart.setDate(first.getDate() - firstWeekday);
     const from = startOfDay(first);
     from.setDate(from.getDate() - 6);
-    const to = startOfDay(last);
-    to.setDate(to.getDate() + 6);
+    const to = new Date(gridStart);
+    to.setDate(to.getDate() + 41);
     to.setHours(23, 59, 59, 999);
     return { from, to };
   }, [cursor]);
@@ -106,10 +109,10 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
       else map.set(key, [ev]);
     };
     for (const ev of events ?? []) {
-      const start = startOfDay(new Date(ev.start_at));
+      const start = startOfDay(parseDateTime(ev.start_at));
       let last = start;
       if (ev.all_day && ev.end_at) {
-        last = startOfDay(new Date(ev.end_at));
+        last = startOfDay(parseDateTime(ev.end_at));
         last.setDate(last.getDate() - 1);
       }
       for (let day = start, guard = 0; day <= last && guard < 366; guard += 1) {
@@ -137,13 +140,13 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
 
   // 编辑草稿:all-day 还原成「起 = 起日 0 点,end = 末日 +1 的 0 点」
   const openEdit = (ev: CalendarEventInfo) => {
-    const start = new Date(ev.start_at);
+    const start = parseDateTime(ev.start_at);
     let draft: EventDraft;
     if (ev.all_day) {
       const startDay = startOfDay(start);
       let end: Date | null = null;
       if (ev.end_at) {
-        const exclusive = startOfDay(new Date(ev.end_at));
+        const exclusive = startOfDay(parseDateTime(ev.end_at));
         if (exclusive > startDay) end = exclusive;
       }
       draft = { title: ev.title, all_day: true, start: startDay, end, notes: ev.notes ?? "", color: ev.color };
@@ -152,7 +155,7 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
         title: ev.title,
         all_day: false,
         start,
-        end: ev.end_at ? new Date(ev.end_at) : new Date(start.getTime() + 3600000),
+        end: ev.end_at ? parseDateTime(ev.end_at) : new Date(start.getTime() + 3600000),
         notes: ev.notes ?? "",
         color: ev.color,
       };
@@ -170,9 +173,9 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
         const changed: Partial<EventDraft> = {};
         if (draft.title !== editing.title) changed.title = draft.title;
         if (draft.all_day !== editing.all_day) changed.all_day = draft.all_day;
-        if (draft.start.getTime() !== new Date(editing.start_at).getTime()) changed.start = draft.start;
+        if (draft.start.getTime() !== parseDateTime(editing.start_at).getTime()) changed.start = draft.start;
         const endTime = draft.end?.getTime() ?? null;
-        if (endTime !== (editing.end_at ? new Date(editing.end_at).getTime() : null)) changed.end = draft.end;
+        if (endTime !== (editing.end_at ? parseDateTime(editing.end_at).getTime() : null)) changed.end = draft.end;
         if ((draft.notes || null) !== editing.notes) changed.notes = draft.notes || null;
         if (draft.color !== editing.color) changed.color = draft.color;
         if (Object.keys(changed).length > 0) replaceEvent(await updateEvent(workspaceId, editing.id, changed));
@@ -198,7 +201,7 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
   const isSameDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const fmtTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
+    parseDateTime(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
 
   // 日程视图:当月有事件的日期,按日分组
   const monthGroups = useMemo(() => {
@@ -214,14 +217,14 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
 
   const timeLabel = (ev: CalendarEventInfo) => {
     if (!ev.all_day) {
-      const start = new Date(ev.start_at);
-      const end = ev.end_at ? new Date(ev.end_at) : null;
+      const start = parseDateTime(ev.start_at);
+      const end = ev.end_at ? parseDateTime(ev.end_at) : null;
       const from = fmtTime(ev.start_at);
       return ev.end_at && end && dayKey(end) === dayKey(start) ? `${from} – ${fmtTime(ev.end_at)}` : from;
     }
     if (!ev.end_at) return t("calendar.all_day");
-    const start = startOfDay(new Date(ev.start_at));
-    const last = startOfDay(new Date(ev.end_at));
+    const start = startOfDay(parseDateTime(ev.start_at));
+    const last = startOfDay(parseDateTime(ev.end_at));
     last.setDate(last.getDate() - 1);
     if (dayKey(last) === dayKey(start)) return t("calendar.all_day");
     const fmt = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -254,6 +257,12 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
                   }
                 >
                   {t(mode === "month" ? "calendar.view_month" : "calendar.view_agenda")}
+                </button>
+              ))}
+              {/* 周/日 time-grid 本轮不做,占位 tab 隐藏,后续接续 */}
+              {(["week", "day"] as const).map((mode) => (
+                <button key={mode} type="button" disabled hidden>
+                  {t(mode === "week" ? "calendar.view_week" : "calendar.view_day")}
                 </button>
               ))}
             </div>
@@ -318,9 +327,19 @@ export default function CalendarPage({ workspaceId }: { workspaceId: string }) {
               return (
                 <div
                   key={key}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={t("calendar.new_event")}
                   onClick={() => openCreate(cell)}
+                  onKeyDown={(e) => {
+                    // 只响应落在格子自身的 Enter/Space,子元素(chip)的按键事件不抢
+                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      openCreate(cell);
+                    }
+                  }}
                   className={
-                    "flex h-20 cursor-pointer flex-col gap-0.5 rounded-lg border px-1 py-1 text-[11px] transition-colors hover:border-primary/30 " +
+                    "flex h-20 cursor-pointer flex-col gap-0.5 rounded-lg border px-1 py-1 text-[11px] transition-colors hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 " +
                     (inMonth ? "" : "opacity-40 ") +
                     (isToday ? "border-primary/50 bg-primary/5 font-semibold" : "")
                   }

@@ -149,6 +149,8 @@ const en = {
   "calendar.today": "Today",
   "calendar.view_month": "Month",
   "calendar.view_agenda": "Agenda",
+  "calendar.view_week": "Week",
+  "calendar.view_day": "Day",
   "calendar.all_day": "All day",
   "calendar.new_event": "New event",
   "calendar.edit_event": "Edit event",

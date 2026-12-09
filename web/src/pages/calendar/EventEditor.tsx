@@ -173,7 +173,10 @@ export default function EventEditor({
               aria-pressed={draft.color === null}
               disabled={busy}
               onClick={() => change({ color: null })}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground transition-transform hover:scale-110"
+              className={
+                "flex h-7 w-7 items-center justify-center rounded-full border border-dashed text-muted-foreground transition-transform hover:scale-110 " +
+                (draft.color === null ? "border-foreground/70 bg-muted" : "border-border")
+              }
             >
               <X size={12} />
             </button>

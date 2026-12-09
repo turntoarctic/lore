@@ -31,6 +31,12 @@ export const dayKey = (date: Date) =>
 export const startOfDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
+/** 后端返回无时区偏移的 UTC 串(Task 3 约定:请求带 Z,pydantic 存 naive UTC
+ *  墙钟,响应原样吐回);无偏移标记时补 Z,否则 JS 会按本地时间解析,
+ *  显示漂移且编辑回存会累计偏移。所有事件时间的解析都走这里。 */
+export const parseDateTime = (value: string): Date =>
+  /(?:Z|[+-]\d{2}:?\d{2})$/.test(value) ? new Date(value) : new Date(`${value}Z`);
+
 /** 事件列表(from/to 可选 ISO 窗口,含端点;按 start_at 升序) */
 export async function listEvents(
   workspaceId: string,

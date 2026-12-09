@@ -553,7 +553,10 @@ export default function TaskBoardPage({ workspaceId }: { workspaceId: string }) 
                                 aria-pressed={editColor === null}
                                 disabled={busy}
                                 onClick={() => setEditColor(null)}
-                                className="flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground transition-transform hover:scale-110"
+                                className={
+                                  "flex h-7 w-7 items-center justify-center rounded-full border border-dashed text-muted-foreground transition-transform hover:scale-110 " +
+                                  (editColor === null ? "border-foreground/70 bg-muted" : "border-border")
+                                }
                               >
                                 <X size={12} />
                               </button>
