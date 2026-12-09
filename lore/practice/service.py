@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lore.api.contracts.practice import QuestionInfo
+from lore.core.llm import LLMProvider
 from lore.db.models import Attempt, Document, Question, utcnow
 
 # 内容截断:出题上下文上限,控制 token 用量
@@ -44,6 +45,23 @@ def _strip_fence(text: str) -> str:
     return cleaned.strip()
 
 
+def _validate_question(item: object) -> None:
+    """校验单个题目元素;任何不合格 → GenerationError(整包拒绝,不入库半成品)。"""
+    if not isinstance(item, dict):
+        raise GenerationError(f"题目元素不是对象: {str(item)[:200]}")
+    if not (isinstance(item.get("question"), str) and item["question"].strip()):
+        raise GenerationError("question 缺失或非字符串")
+    if not isinstance(item.get("answer"), str):
+        raise GenerationError("answer 缺失或非字符串")
+    if not isinstance(item.get("explanation"), (str, type(None))):
+        raise GenerationError("explanation 必须是字符串或 null")
+    options = item.get("options")
+    if options and not (
+        isinstance(options, list) and all(isinstance(o, str) for o in options)
+    ):
+        raise GenerationError("options 必须是字符串数组")
+
+
 def _parse_questions(text: str) -> list[dict]:
     try:
         data = json.loads(_strip_fence(text))
@@ -51,12 +69,14 @@ def _parse_questions(text: str) -> list[dict]:
         raise GenerationError(f"LLM 输出不是合法 JSON: {text[:200]}") from exc
     if not isinstance(data, list):
         raise GenerationError(f"LLM 输出不是 JSON 数组: {text[:200]}")
+    for item in data:
+        _validate_question(item)
     return data
 
 
 async def generate_questions(
     session: AsyncSession,
-    provider,
+    provider: LLMProvider,
     workspace_id: str,
     doc_id: str,
     count: int = 5,
@@ -95,11 +115,11 @@ async def generate_questions(
             id=str(uuid.uuid4()),
             workspace_id=workspace_id,
             doc_id=doc_id,
-            question=str(item.get("question", "")),
+            question=item["question"],
             options=json.dumps(item["options"], ensure_ascii=False)
             if item.get("options")
             else None,
-            answer=str(item.get("answer", "")),
+            answer=item["answer"],
             explanation=item.get("explanation"),
             kind="qa",
             interval_days=0,

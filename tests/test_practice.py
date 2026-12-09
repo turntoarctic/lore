@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
 from lore.db.models import Attempt, Document, Question, utcnow
@@ -198,6 +199,38 @@ async def test_generate_count_bounds(client, auth, default_wid, app):
     assert (
         await client.post(url, json={"doc_id": "d", "count": 11}, headers=auth)
     ).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param(["题1", "题2"], id="bare-scalars"),
+        pytest.param(
+            [{"question": "q", "answer": "a", "options": [{"label": "A"}]}],
+            id="options-non-str",
+        ),
+        pytest.param(
+            [{"question": "q", "answer": "a", "explanation": {"why": "x"}}],
+            id="explanation-dict",
+        ),
+    ],
+)
+async def test_generate_rejects_malformed_payloads(
+    client, auth, default_wid, app, payload
+):
+    """元素形状不合格 → 502,半成品不入库,列表端点不被毒行打挂。"""
+    doc_id = await _seed_doc(app, default_wid)
+    app.state.provider = QFake(payload)
+    url = BASE.format(wid=default_wid)
+
+    resp = await client.post(
+        f"{url}/generate", json={"doc_id": doc_id}, headers=auth
+    )
+    assert resp.status_code == 502, resp.text
+
+    listing = await client.get(f"{url}/questions", headers=auth)
+    assert listing.status_code == 200
+    assert listing.json()["items"] == []
 
 
 # --- attempt + 调度更新 ---
