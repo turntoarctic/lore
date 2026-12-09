@@ -13,7 +13,10 @@ import {
   Columns3,
   Database,
   MessageCircle,
+  BookOpen,
+  ListChecks,
   NotebookPen,
+  PenLine,
   Plug,
   Search,
   SquarePen,
@@ -263,11 +266,6 @@ export default function AppSidebar({
                     labelKey: "nav.kanban",
                     icon: Columns3,
                   },
-                  {
-                    view: "notebook" as AppView,
-                    labelKey: "nav.notebook",
-                    icon: NotebookPen,
-                  },
                 ].map((row) => {
                   const Icon = row.icon;
                   const active = view === row.view;
@@ -327,6 +325,59 @@ export default function AppSidebar({
                     labelKey: "resources.chat_history",
                     icon: MessageCircle,
                   },
+                ].map((row) => {
+                  const Icon = row.icon;
+                  const active = view === row.view;
+                  return (
+                    <div key={row.view}>
+                      <button
+                        type="button"
+                        onClick={() => go(row.view)}
+                        className={
+                          "ly-navigation-row text-left" +
+                          (active ? " is-active" : "")
+                        }
+                        aria-current={active ? "page" : undefined}
+                      >
+                        <Icon size={16} strokeWidth={1.6} />
+                        <span className="min-w-0 flex-1 truncate">
+                          {t(row.labelKey)}
+                        </span>
+                      </button>
+                      <span role="tooltip" className="sr-only">
+                        {t(row.labelKey)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+            <section className="ly-navigation-section">
+              <div className="ly-navigation-heading">
+                <span>{t("resources.section_materials")}</span>
+              </div>
+              <div className="flex flex-col">
+                {[
+                  {
+                    view: "notebook" as AppView,
+                    labelKey: "resources.favorites",
+                    icon: NotebookPen,
+                  },
+                  {
+                    view: "notes" as AppView,
+                    labelKey: "resources.notes",
+                    icon: PenLine,
+                  },
+                  {
+                    view: "study-log" as AppView,
+                    labelKey: "resources.journal",
+                    icon: BookOpen,
+                  },
+                  {
+                    view: "practice" as AppView,
+                    labelKey: "resources.question_bank",
+                    icon: ListChecks,
+                  },
                   {
                     view: "knowledge" as AppView,
                     labelKey: "resources.knowledge_center",
@@ -361,12 +412,39 @@ export default function AppSidebar({
             </section>
           </>
         ) : category === "learning" ? (
-          <div className="ly-overview-row">
-            <button type="button" onClick={() => go(viewOf(category))}>
-              <LearningShelfIcon width={16} height={16} />
-              <span>{t(TAB_META[category].labelKey)}</span>
-            </button>
-          </div>
+          <>
+            <div className="ly-overview-row">
+              <button type="button" onClick={() => go("learning")}>
+                <SquarePen size={16} strokeWidth={1.6} />
+                <span>{t("learning.new")}</span>
+              </button>
+            </div>
+            <div className="flex flex-col">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => go("learning")}
+                  className="ly-navigation-row text-left"
+                >
+                  <LearningShelfIcon width={16} height={16} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {t("learning.all")}
+                  </span>
+                </button>
+                <span role="tooltip" className="sr-only">
+                  {t("learning.all")}
+                </span>
+              </div>
+            </div>
+            <section className="ly-navigation-section">
+              <div className="ly-navigation-heading">
+                <span>{t("learning.records")}</span>
+                <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                  0
+                </span>
+              </div>
+            </section>
+          </>
         ) : (
           <>
             <div className="ly-overview-row">

@@ -11,6 +11,9 @@ import ResourcesPage from "./pages/resources/ResourcesPage";
 import CalendarPage from "./pages/calendar/CalendarPage";
 import TaskBoardPage from "./pages/kanban/TaskBoardPage";
 import NotebookPage from "./pages/notebook/NotebookPage";
+import NotesPage from "./pages/notes/NotesPage";
+import StudyLogPage from "./pages/study-log/StudyLogPage";
+import PracticePage from "./pages/practice/PracticePage";
 import PersonalizationPage from "./pages/personalization/PersonalizationPage";
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
@@ -118,6 +121,9 @@ export default function App() {
     learning: t("nav.learning"),
     resources: t("nav.resources"),
     knowledge: t("nav.knowledge"),
+    notes: t("resources.notes"),
+    "study-log": t("resources.journal"),
+    practice: t("resources.question_bank"),
     personalization: t("nav.personalization"),
   };
 
@@ -126,7 +132,7 @@ export default function App() {
       case "chat":
         return <ChatPage key={wsId} workspaceId={wsId} />;
       case "calendar":
-        return <CalendarPage />;
+        return <CalendarPage key={wsId} workspaceId={wsId} />;
       case "kanban":
         return <TaskBoardPage key={wsId} workspaceId={wsId} />;
       case "notebook":
@@ -137,6 +143,12 @@ export default function App() {
         return <ResourcesPage workspaceId={wsId} onNavigate={setPage} />;
       case "knowledge":
         return <KnowledgePage key={wsId} workspaceId={wsId} />;
+      case "notes":
+        return <NotesPage />;
+      case "study-log":
+        return <StudyLogPage />;
+      case "practice":
+        return <PracticePage />;
       case "personalization":
         return <PersonalizationPage />;
     }

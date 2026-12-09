@@ -8,6 +8,9 @@ export type AppView =
   | "kanban"
   | "notebook"
   | "learning"
+  | "notes"
+  | "study-log"
+  | "practice"
   | "resources"
   | "knowledge"
   | "personalization";
@@ -18,8 +21,11 @@ export const CATEGORY_OF: Record<AppView, SidebarCategory> = {
   chat: "chat",
   calendar: "chat",
   kanban: "chat",
-  notebook: "chat",
+  notebook: "resources",
   learning: "learning",
+  notes: "resources",
+  "study-log": "resources",
+  practice: "resources",
   resources: "resources",
   knowledge: "resources",
   personalization: "personalization",
