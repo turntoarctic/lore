@@ -262,6 +262,11 @@ export default function AppSidebar({
                     labelKey: "nav.kanban",
                     icon: Columns3,
                   },
+                  {
+                    view: "notes" as AppView,
+                    labelKey: "resources.notes",
+                    icon: PenLine,
+                  },
                 ].map((row) => {
                   const Icon = row.icon;
                   const active = view === row.view;
