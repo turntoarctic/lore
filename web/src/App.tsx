@@ -1,9 +1,17 @@
-/** 应用壳:状态路由(console/login/register,不引 react-router)。
+/** 应用壳:react-router 路由(URL 即视图,支持深链/前进后退;/login、/register
+ *  与各功能页;工作区切换仍走 localStorage,不进 URL)。
  *  布局为 Lore 自有壳层(布局模式移植自 DeepTutor):AppShell 双栏/抽屉、
- *  分类 tab 侧栏、九个顶级视图(聊天/日历/看板/笔记本/学习/资料/知识库/
- *  伙伴/个性化)。配色沿用 Lore 主题。 */
+ *  分类 tab 侧栏。配色沿用 Lore 主题。 */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import ChatPage from "./pages/chat/ChatPage";
 import KnowledgePage from "./pages/knowledge/KnowledgePage";
 import LearningPage from "./pages/learning/LearningPage";
@@ -26,82 +34,56 @@ import { createWorkspace, listWorkspaces } from "./lib/workspaces";
 import type { AppView } from "./lib/views";
 import type { AuthUser, WorkspaceInfo } from "./contracts";
 
-type View = "console" | "login" | "register";
-
 const WS_KEY = "lore-ws";
 
-export default function App() {
+/** AppView ↔ 路径(单一事实源;未知路径回落 chat) */
+const PATH_OF: Record<AppView, string> = {
+  chat: "/chat",
+  calendar: "/calendar",
+  kanban: "/kanban",
+  notebook: "/notebook",
+  learning: "/learning",
+  notes: "/notes",
+  "study-log": "/study-log",
+  practice: "/practice",
+  resources: "/resources",
+  knowledge: "/knowledge",
+  personalization: "/personalization",
+};
+
+function viewFromPathname(pathname: string): AppView {
+  const seg = pathname.replace(/^\/+/, "");
+  return seg && Object.prototype.hasOwnProperty.call(PATH_OF, seg)
+    ? (seg as AppView)
+    : "chat";
+}
+
+interface ConsoleProps {
+  user: AuthUser;
+  wsId: string | null;
+  workspaces: WorkspaceInfo[] | null;
+  wsError: string | null;
+  onSwitchWorkspace: (id: string) => void;
+  onCreateWorkspace: (name: string) => Promise<WorkspaceInfo>;
+  onLogout: () => void;
+}
+
+/** 登录后的控制台:URL → 视图;侧栏/页面导航走 navigate */
+function Console({
+  user,
+  wsId,
+  workspaces,
+  wsError,
+  onSwitchWorkspace,
+  onCreateWorkspace,
+  onLogout,
+}: ConsoleProps) {
   const { t } = useTranslation();
-  const [view, setView] = useState<View>("login");
-  const [page, setPage] = useState<AppView>("chat");
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [checking, setChecking] = useState(() => Boolean(getToken()));
-  const [workspaces, setWorkspaces] = useState<WorkspaceInfo[] | null>(null);
-  const [wsId, setWsId] = useState<string | null>(null);
-  const [wsError, setWsError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const page = viewFromPathname(location.pathname);
+  const onNavigate = (view: AppView) => navigate(PATH_OF[view]);
 
-  // 挂载时有 token 则验证;失败清 token 回 login
-  useEffect(() => {
-    if (!getToken()) return;
-    fetchMe()
-      .then((u) => {
-        setUser(u);
-        setView("console");
-      })
-      .catch(() => {
-        clearToken();
-        setView("login");
-      })
-      .finally(() => setChecking(false));
-  }, []);
-
-  // console 就绪后拉工作区列表;恢复上次选中,否则默认区
-  useEffect(() => {
-    if (!user) return;
-    listWorkspaces()
-      .then((items) => {
-        setWorkspaces(items);
-        const stored = localStorage.getItem(WS_KEY);
-        const picked =
-          (stored && items.find((w) => w.id === stored)) ||
-          items.find((w) => w.is_default) ||
-          items[0];
-        if (picked) {
-          setWsId(picked.id);
-          localStorage.setItem(WS_KEY, picked.id);
-        }
-      })
-      .catch((e) => setWsError(e instanceof Error ? e.message : String(e)));
-  }, [user]);
-
-  const switchWs = (id: string) => {
-    setWsId(id);
-    localStorage.setItem(WS_KEY, id);
-  };
-
-  const handleCreate = async (name: string) => {
-    const ws = await createWorkspace(name);
-    setWorkspaces((prev) => [...(prev ?? []), ws]);
-    switchWs(ws.id);
-    return ws;
-  };
-
-  if (checking) return null;
-  if (view === "login") {
-    return (
-      <LoginPage
-        onLogin={(u) => {
-          setUser(u);
-          setView("console");
-        }}
-        onSwitchRegister={() => setView("register")}
-      />
-    );
-  }
-  if (view === "register") {
-    return <RegisterPage onSwitchLogin={() => setView("login")} />;
-  }
-  if (!user) return null;
   if (!wsId) {
     return wsError ? (
       <div
@@ -140,7 +122,7 @@ export default function App() {
       case "learning":
         return <LearningPage />;
       case "resources":
-        return <ResourcesPage workspaceId={wsId} onNavigate={setPage} />;
+        return <ResourcesPage workspaceId={wsId} onNavigate={onNavigate} />;
       case "knowledge":
         return <KnowledgePage key={wsId} workspaceId={wsId} />;
       case "notes":
@@ -155,33 +137,153 @@ export default function App() {
   };
 
   return (
-    <ChatRuntimeProvider workspaceId={wsId}>
-      <AppShell
-        sidebar={
-          <AppSidebar
-            view={page}
-            onNavigate={setPage}
-            workspaceId={wsId}
-            workspaces={workspaces ?? []}
-            activeWorkspaceId={wsId}
-            onSwitchWorkspace={switchWs}
-            onCreateWorkspace={handleCreate}
-            user={user}
-            onLogout={() => {
-              void logout();
-              setUser(null);
-              setView("login");
-              setWorkspaces(null);
-              setWsId(null);
-              setWsError(null);
-            }}
-            onNewChat={() => setPage("chat")}
-          />
+    <AppShell
+      sidebar={
+        <AppSidebar
+          view={page}
+          onNavigate={onNavigate}
+          workspaceId={wsId}
+          workspaces={workspaces ?? []}
+          activeWorkspaceId={wsId}
+          onSwitchWorkspace={onSwitchWorkspace}
+          onCreateWorkspace={onCreateWorkspace}
+          user={user}
+          onLogout={onLogout}
+          onNewChat={() => navigate(PATH_OF.chat)}
+        />
+      }
+      pageBar={<PageBar featureLabel={PAGE_LABEL[page]} />}
+    >
+      <main className="h-full min-h-0">{renderPage()}</main>
+    </AppShell>
+  );
+}
+
+function LoginRoute({ onLogin }: { onLogin: (u: AuthUser) => void }) {
+  const navigate = useNavigate();
+  return (
+    <LoginPage
+      onLogin={(u) => {
+        onLogin(u);
+        navigate(PATH_OF.chat);
+      }}
+      onSwitchRegister={() => navigate("/register")}
+    />
+  );
+}
+
+function RegisterRoute() {
+  const navigate = useNavigate();
+  return <RegisterPage onSwitchLogin={() => navigate("/login")} />;
+}
+
+export default function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [checking, setChecking] = useState(() => Boolean(getToken()));
+  const [workspaces, setWorkspaces] = useState<WorkspaceInfo[] | null>(null);
+  const [wsId, setWsId] = useState<string | null>(null);
+  const [wsError, setWsError] = useState<string | null>(null);
+
+  // 挂载时有 token 则验证;失败清 token 回 login
+  useEffect(() => {
+    if (!getToken()) return;
+    fetchMe()
+      .then(setUser)
+      .catch(() => clearToken())
+      .finally(() => setChecking(false));
+  }, []);
+
+  // console 就绪后拉工作区列表;恢复上次选中,否则默认区
+  useEffect(() => {
+    if (!user) return;
+    listWorkspaces()
+      .then((items) => {
+        setWorkspaces(items);
+        const stored = localStorage.getItem(WS_KEY);
+        const picked =
+          (stored && items.find((w) => w.id === stored)) ||
+          items.find((w) => w.is_default) ||
+          items[0];
+        if (picked) {
+          setWsId(picked.id);
+          localStorage.setItem(WS_KEY, picked.id);
         }
-        pageBar={<PageBar featureLabel={PAGE_LABEL[page]} />}
-      >
-        <main className="h-full min-h-0">{renderPage()}</main>
-      </AppShell>
+      })
+      .catch((e) => setWsError(e instanceof Error ? e.message : String(e)));
+  }, [user]);
+
+  const switchWs = (id: string) => {
+    setWsId(id);
+    localStorage.setItem(WS_KEY, id);
+  };
+
+  const handleCreate = async (name: string) => {
+    const ws = await createWorkspace(name);
+    setWorkspaces((prev) => [...(prev ?? []), ws]);
+    switchWs(ws.id);
+    return ws;
+  };
+
+  const handleLogin = (u: AuthUser) => {
+    setUser(u);
+    setWorkspaces(null);
+    setWsId(null);
+    setWsError(null);
+  };
+
+  if (checking) return null;
+
+  return (
+    <ChatRuntimeProvider workspaceId={wsId}>
+      <BrowserRouter>
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              user ? (
+                <Navigate to={PATH_OF.chat} replace />
+              ) : (
+                <LoginRoute onLogin={handleLogin} />
+              )
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              user ? (
+                <Navigate to={PATH_OF.chat} replace />
+              ) : (
+                <RegisterRoute />
+              )
+            }
+          />
+          {/* 其余全部是登录后页面:未登录一律回 /login */}
+          <Route
+            path="/*"
+            element={
+              user ? (
+                <Console
+                  user={user}
+                  wsId={wsId}
+                  workspaces={workspaces}
+                  wsError={wsError}
+                  onSwitchWorkspace={switchWs}
+                  onCreateWorkspace={handleCreate}
+                  onLogout={() => {
+                    void logout();
+                    setUser(null);
+                    setWorkspaces(null);
+                    setWsId(null);
+                    setWsError(null);
+                  }}
+                />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
+        </Routes>
+      </BrowserRouter>
     </ChatRuntimeProvider>
   );
 }
