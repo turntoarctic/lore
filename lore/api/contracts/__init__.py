@@ -1,6 +1,12 @@
 """API contracts: pydantic models for request/response bodies."""
 
 from lore.api.contracts.auth import AuthUser, LoginRequest, LoginResponse
+from lore.api.contracts.calendar import (
+    CalendarEventCreate,
+    CalendarEventInfo,
+    CalendarEventList,
+    CalendarEventUpdate,
+)
 from lore.api.contracts.chat import (
     ChatRequest,
     ConversationInfo,
@@ -22,6 +28,10 @@ from lore.api.contracts.workspaces import CreateWorkspaceRequest, WorkspaceInfo,
 
 __all__ = [
     "AuthUser",
+    "CalendarEventCreate",
+    "CalendarEventInfo",
+    "CalendarEventList",
+    "CalendarEventUpdate",
     "ChatRequest",
     "ConversationInfo",
     "ConversationList",
