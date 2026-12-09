@@ -14,6 +14,7 @@ from lore.api.routers import (
     documents,
     health,
     notebooks,
+    practice,
     research,
     tasks,
     workspaces,
@@ -28,4 +29,5 @@ api_router.include_router(research.router)
 api_router.include_router(tasks.router)
 api_router.include_router(calendar.router)
 api_router.include_router(notebooks.router)
+api_router.include_router(practice.router)
 api_router.include_router(auth.router)

@@ -27,6 +27,14 @@ from lore.api.contracts.notebooks import (
     NotebookUpdate,
     RecordCreate,
 )
+from lore.api.contracts.practice import (
+    AttemptCreate,
+    AttemptInfo,
+    GenerateRequest,
+    PracticeSummary,
+    QuestionInfo,
+    QuestionList,
+)
 from lore.api.contracts.research import ResearchRequest
 from lore.api.contracts.tasks import (
     TaskCreate,
@@ -38,6 +46,8 @@ from lore.api.contracts.tasks import (
 from lore.api.contracts.workspaces import CreateWorkspaceRequest, WorkspaceInfo, WorkspaceList
 
 __all__ = [
+    "AttemptCreate",
+    "AttemptInfo",
     "AuthUser",
     "CalendarEventCreate",
     "CalendarEventInfo",
@@ -50,6 +60,7 @@ __all__ = [
     "DocumentInfo",
     "DocumentList",
     "EditMessageRequest",
+    "GenerateRequest",
     "LoginRequest",
     "LoginResponse",
     "MessageInfo",
@@ -60,6 +71,9 @@ __all__ = [
     "NotebookRecordInfo",
     "NotebookRecordList",
     "NotebookUpdate",
+    "PracticeSummary",
+    "QuestionInfo",
+    "QuestionList",
     "RecordCreate",
     "RenameConversationRequest",
     "ResearchRequest",
