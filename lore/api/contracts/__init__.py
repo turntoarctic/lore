@@ -11,6 +11,13 @@ from lore.api.contracts.chat import (
 )
 from lore.api.contracts.documents import DocumentInfo, DocumentList, UploadResponse
 from lore.api.contracts.research import ResearchRequest
+from lore.api.contracts.tasks import (
+    TaskCreate,
+    TaskInfo,
+    TaskList,
+    TaskStatus,
+    TaskUpdate,
+)
 from lore.api.contracts.workspaces import CreateWorkspaceRequest, WorkspaceInfo, WorkspaceList
 
 __all__ = [
@@ -27,6 +34,11 @@ __all__ = [
     "MessageList",
     "RenameConversationRequest",
     "ResearchRequest",
+    "TaskCreate",
+    "TaskInfo",
+    "TaskList",
+    "TaskStatus",
+    "TaskUpdate",
     "UploadResponse",
     "WorkspaceInfo",
     "WorkspaceList",

@@ -7,7 +7,7 @@ schema in contracts/.
 
 from fastapi import APIRouter
 
-from lore.api.routers import auth, chat, documents, health, research, workspaces
+from lore.api.routers import auth, chat, documents, health, research, tasks, workspaces
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -15,4 +15,5 @@ api_router.include_router(workspaces.router)
 api_router.include_router(chat.router)
 api_router.include_router(documents.router)
 api_router.include_router(research.router)
+api_router.include_router(tasks.router)
 api_router.include_router(auth.router)
