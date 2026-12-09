@@ -1,15 +1,10 @@
-/** 登录页:官方 shadcn login-01 block 适配(Card + 现有 Button/Input/Label,暗色基调)。 */
+/** 登录页,布局按 DeepTutor (auth)/login:整页居中窄列(max-w-sm),
+ *  品牌标题区在卡片外居中,rounded-2xl 卡片内 space-y-5 表单,
+ *  全宽主按钮带 loading 文案,卡外注册引导行,底部 tagline。 */
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { login } from "@/lib/auth";
@@ -37,27 +32,28 @@ export default function LoginPage({ onLogin, onSwitchRegister }: Props) {
       onLogin(await login({ username, password }));
     } catch {
       setError(t("auth.loginFailed"));
-    } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-2xl">{t("auth.login")}</CardTitle>
-          <CardDescription>{t("auth.loginDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        {/* 标题区(卡外,居中) */}
+        <div className="mb-8 text-center">
+          <h1 className="text-2xl font-semibold tracking-tight">Lore</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("auth.loginDesc")}</p>
+        </div>
+
+        <div className="rounded-2xl border px-8 py-8">
           <form onSubmit={handleSubmit}>
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-5">
               {error && (
-                <div role="alert" className="rounded-lg border border-destructive px-3 py-2 text-sm text-destructive">
+                <div role="alert" className="rounded-lg px-3 py-2 text-sm text-destructive">
                   {error}
                 </div>
               )}
-              <div className="grid gap-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="username">{t("auth.username")}</Label>
                 <Input
                   id="username"
@@ -67,7 +63,7 @@ export default function LoginPage({ onLogin, onSwitchRegister }: Props) {
                   onChange={(e) => setUsername(e.target.value)}
                 />
               </div>
-              <div className="grid gap-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="password">{t("auth.password")}</Label>
                 <Input
                   id="password"
@@ -79,22 +75,25 @@ export default function LoginPage({ onLogin, onSwitchRegister }: Props) {
                 />
               </div>
               <Button type="submit" className="w-full" disabled={busy}>
-                {t("auth.loginSubmit")}
+                {busy ? t("auth.signing_in") : t("auth.loginSubmit")}
               </Button>
             </div>
-            <div className="mt-4 text-center text-sm text-muted-foreground">
-              {t("auth.noAccount")}{" "}
-              <button
-                type="button"
-                onClick={onSwitchRegister}
-                className="underline underline-offset-4 hover:text-foreground"
-              >
-                {t("auth.register")}
-              </button>
-            </div>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+
+        <div className="mt-4 text-center text-sm text-muted-foreground">
+          {t("auth.noAccount")}{" "}
+          <button
+            type="button"
+            onClick={onSwitchRegister}
+            className="underline underline-offset-4 hover:text-foreground"
+          >
+            {t("auth.register")}
+          </button>
+        </div>
+
+        <p className="mt-8 text-center text-[11px] text-muted-foreground">{t("auth.tagline")}</p>
+      </div>
     </div>
   );
 }
