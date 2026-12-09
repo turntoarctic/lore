@@ -16,6 +16,15 @@ from lore.api.contracts.chat import (
     RenameConversationRequest,
 )
 from lore.api.contracts.documents import DocumentInfo, DocumentList, UploadResponse
+from lore.api.contracts.notebooks import (
+    NotebookCreate,
+    NotebookInfo,
+    NotebookList,
+    NotebookRecordInfo,
+    NotebookRecordList,
+    NotebookUpdate,
+    RecordCreate,
+)
 from lore.api.contracts.research import ResearchRequest
 from lore.api.contracts.tasks import (
     TaskCreate,
@@ -42,6 +51,13 @@ __all__ = [
     "LoginResponse",
     "MessageInfo",
     "MessageList",
+    "NotebookCreate",
+    "NotebookInfo",
+    "NotebookList",
+    "NotebookRecordInfo",
+    "NotebookRecordList",
+    "NotebookUpdate",
+    "RecordCreate",
     "RenameConversationRequest",
     "ResearchRequest",
     "TaskCreate",
