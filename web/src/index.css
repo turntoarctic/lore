@@ -119,6 +119,7 @@
 }
 .ly-category-strip .ly-category-tab {
   flex: 0 0 auto;
+  width: auto; /* 覆盖基础 .ly-category-tab 的 width:100%(rail 态用),否则 tab 各占整行被 flex-wrap 竖排 */
   min-width: 34px;
   height: 34px;
   justify-content: center;
