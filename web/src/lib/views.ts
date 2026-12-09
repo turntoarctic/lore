@@ -23,7 +23,7 @@ export const CATEGORY_OF: Record<AppView, SidebarCategory> = {
   kanban: "chat",
   notebook: "resources",
   learning: "learning",
-  notes: "resources",
+  notes: "chat",
   "study-log": "resources",
   practice: "resources",
   resources: "resources",
