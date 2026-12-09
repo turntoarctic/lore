@@ -243,10 +243,10 @@ export default function AppSidebar({
         {category === "chat" ? (
           <>
             <div className="ly-overview-row">
-              {/* 概览行是纯导航;新对话重置在页脚按钮与快捷键 */}
-              <button type="button" onClick={() => go("chat")}>
-                <MessageCircle size={16} strokeWidth={1.6} aria-hidden="true" />
-                <span>{t("nav.chat")}</span>
+              {/* 概览行即新对话入口:重置会话并切到 chat 视图(与页脚按钮同效) */}
+              <button type="button" onClick={startNewChat}>
+                <SquarePen size={16} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t("chat.new_conversation")}</span>
               </button>
             </div>
             <section className="ly-navigation-section">
