@@ -118,12 +118,25 @@
   padding: 2px 8px 8px;
 }
 .ly-category-strip .ly-category-tab {
-  flex: 0 0 auto;
+  flex: 1 1 0;
   min-width: 34px;
   height: 34px;
   justify-content: center;
   gap: 6px;
-  padding: 0 8px;
+  padding: 0 10px;
+}
+/* DT 同款:侧栏 ≤240px 时 tab 压缩 */
+.ly-sidebar-cq {
+  container: ly-sidebar / inline-size;
+}
+@container ly-sidebar (max-width: 240px) {
+  .ly-category-strip .ly-category-tab {
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .ly-category-strip .ly-category-tab > span:not(.ly-category-pill) {
+    font-size: 12px;
+  }
 }
 .ly-category-strip .ly-category-tab > span:not(.ly-category-pill) {
   display: none;

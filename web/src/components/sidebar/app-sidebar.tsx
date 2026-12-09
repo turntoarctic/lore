@@ -115,7 +115,7 @@ export default function AppSidebar({
   const effectiveCollapsed = collapsed && !isMobile;
   const resize = useSidebarResize(
     effectiveCollapsed || isMobile,
-    272,
+    220, // DT 同款默认宽
     WIDTH_KEY,
   );
   const category = CATEGORY_OF[view];
@@ -494,7 +494,7 @@ export default function AppSidebar({
       <aside
         aria-label={t("shell.navigation")}
         style={{ "--sidebar-width": resize.width + "px" } as CSSProperties}
-        className="relative flex h-dvh w-[var(--sidebar-width)] max-w-[45vw] min-w-[220px] shrink-0 flex-col border-r bg-muted/40 max-md:w-[220px] max-md:max-w-[85vw]"
+        className="ly-sidebar-cq relative flex h-dvh w-[var(--sidebar-width)] max-w-[45vw] min-w-[220px] shrink-0 flex-col border-r bg-muted/40 max-md:w-[220px] max-md:max-w-[85vw]"
       >
         <div className="flex h-[52px] shrink-0 items-center gap-1 px-2">
           <WorkspaceMenu
