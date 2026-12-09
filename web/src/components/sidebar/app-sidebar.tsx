@@ -365,11 +365,6 @@ export default function AppSidebar({
                     icon: NotebookPen,
                   },
                   {
-                    view: "notes" as AppView,
-                    labelKey: "resources.notes",
-                    icon: PenLine,
-                  },
-                  {
                     view: "study-log" as AppView,
                     labelKey: "resources.journal",
                     icon: BookOpen,
