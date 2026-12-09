@@ -106,32 +106,83 @@
 
 /* ---- DeepTutor sidebar structure classes (colors = Lore tokens) ---- */
 
-/* 分类 tab 条 */
+/* 分类 tab 条:rail 态沿用 .ly-category-bar 纵排;面板态 = DT 同形横排(.ly-category-strip,仅激活项显标签) */
 .ly-category-bar {
   padding: 0 0.5rem;
 }
-.ly-category-divider {
-  display: block;
-  height: 1px;
-  margin: 0.375rem 0.375rem;
-  background: var(--border);
+.ly-category-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px 8px;
 }
-.ly-account-tabs.is-tucked {
-  opacity: 0.72;
-  transition: opacity 150ms;
+.ly-category-strip .ly-category-tab {
+  flex: 1 1 0;
+  min-width: 34px;
+  height: 34px;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
 }
-.ly-account-tabs.is-tucked:hover,
-.ly-account-tabs.is-tucked:focus-within {
+.ly-category-strip .ly-category-tab > span:not(.ly-category-pill) {
+  display: none;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ly-category-strip .ly-category-tab.is-active {
+  flex: 1.9;
+}
+.ly-category-strip .ly-category-tab.is-active > span:not(.ly-category-pill) {
+  display: inline;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ly-category-strip .ly-category-divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  margin: 0 4px 0 auto;
+  background: color-mix(in srgb, var(--border) 85%, transparent);
+}
+.ly-account-tabs {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* 收纳态:两项叠卡 —— 前项在前带 halo,后项半透明探出;hover/聚焦展开 */
+.ly-account-tabs.is-tucked .ly-category-tab {
+  min-width: 0;
+  padding: 0 6px;
+}
+.ly-account-tabs.is-tucked > :first-child {
+  position: relative;
+  z-index: 2;
+}
+.ly-account-tabs.is-tucked > :first-child .ly-category-tab svg {
+  filter: drop-shadow(1.5px 0 0 var(--secondary)) drop-shadow(1.5px 1px 0 var(--secondary));
+}
+.ly-account-tabs.is-tucked > :last-child .ly-category-tab {
+  margin-left: -23px;
+  padding-left: 0;
+  opacity: 0.5;
+}
+.ly-account-tabs.is-tucked > :last-child .ly-category-tab svg {
+  transform: translateX(10px) scale(0.86);
+}
+.ly-account-tabs.is-tucked:hover > :last-child .ly-category-tab,
+.ly-account-tabs.is-tucked:focus-within > :last-child .ly-category-tab {
+  margin-left: 0;
   opacity: 1;
 }
-/* 收纳态:标签隐藏,只留图标;hover / 键盘聚焦 / 含激活项时展开 */
-.ly-account-tabs.is-tucked .ly-category-tab > span:not(.ly-category-pill) {
-  display: none;
-}
-.ly-account-tabs.is-tucked:hover .ly-category-tab > span,
-.ly-account-tabs.is-tucked:focus-within .ly-category-tab > span,
-.ly-account-tabs.is-tucked .ly-category-tab.is-active > span {
-  display: inline;
+.ly-account-tabs.is-tucked:hover > :last-child .ly-category-tab svg,
+.ly-account-tabs.is-tucked:focus-within > :last-child .ly-category-tab svg {
+  transform: none;
 }
 /* 激活 tab 的药丸底(静态 pill + 过渡) */
 .ly-category-pill {

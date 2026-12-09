@@ -17,17 +17,34 @@ import {
   Search,
   SquarePen,
 } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import WorkspaceMenu from "./workspace-menu";
 import HistoryList from "./history-list";
 import CommandPalette from "./command-palette";
-import { HomeShelfIcon, LearningShelfIcon, PartnersShelfIcon, PersonalizationShelfIcon, ResourcesShelfIcon } from "./shelf-icons";
+import {
+  HomeShelfIcon,
+  LearningShelfIcon,
+  PartnersShelfIcon,
+  PersonalizationShelfIcon,
+  ResourcesShelfIcon,
+} from "./shelf-icons";
 import { useSidebarDrawer } from "../layout/app-shell";
 import { useSidebarResize } from "@/hooks/use-sidebar-resize";
 import { useDevice } from "@/hooks/use-device";
 import { useChatRuntime } from "@/context/chat-runtime";
 import { matchesShortcut, SHORTCUTS, shortcutLabel } from "@/lib/shortcuts";
-import { CATEGORY_OF, WORKSPACE_TABS, ACCOUNT_TABS, type AppView, type SidebarCategory } from "@/lib/views";
+import {
+  CATEGORY_OF,
+  WORKSPACE_TABS,
+  ACCOUNT_TABS,
+  type AppView,
+  type SidebarCategory,
+} from "@/lib/views";
 import type { AuthUser, WorkspaceInfo } from "../../contracts";
 
 interface AppSidebarProps {
@@ -47,12 +64,31 @@ interface AppSidebarProps {
 const RAIL_KEY = "lore-sidebar-collapsed";
 const WIDTH_KEY = "lore-sidebar-width";
 
-const TAB_META: Record<SidebarCategory, { id: string; labelKey: string; Icon: typeof HomeShelfIcon }> = {
+const TAB_META: Record<
+  SidebarCategory,
+  { id: string; labelKey: string; Icon: typeof HomeShelfIcon }
+> = {
   chat: { id: "ly-category-chat", labelKey: "nav.chat", Icon: HomeShelfIcon },
-  learning: { id: "ly-category-learning", labelKey: "nav.learning", Icon: LearningShelfIcon },
-  resources: { id: "ly-category-resources", labelKey: "nav.resources", Icon: ResourcesShelfIcon },
-  partners: { id: "ly-category-partners", labelKey: "nav.partners", Icon: PartnersShelfIcon },
-  personalization: { id: "ly-category-personalization", labelKey: "nav.personalization", Icon: PersonalizationShelfIcon },
+  learning: {
+    id: "ly-category-learning",
+    labelKey: "nav.learning",
+    Icon: LearningShelfIcon,
+  },
+  resources: {
+    id: "ly-category-resources",
+    labelKey: "nav.resources",
+    Icon: ResourcesShelfIcon,
+  },
+  partners: {
+    id: "ly-category-partners",
+    labelKey: "nav.partners",
+    Icon: PartnersShelfIcon,
+  },
+  personalization: {
+    id: "ly-category-personalization",
+    labelKey: "nav.personalization",
+    Icon: PersonalizationShelfIcon,
+  },
 };
 
 export default function AppSidebar({
@@ -77,7 +113,11 @@ export default function AppSidebar({
   );
   const [paletteOpen, setPaletteOpen] = useState(false);
   const effectiveCollapsed = collapsed && !isMobile;
-  const resize = useSidebarResize(effectiveCollapsed || isMobile, 272, WIDTH_KEY);
+  const resize = useSidebarResize(
+    effectiveCollapsed || isMobile,
+    272,
+    WIDTH_KEY,
+  );
   const category = CATEGORY_OF[view];
 
   const setRail = (value: boolean) => {
@@ -120,12 +160,20 @@ export default function AppSidebar({
   // tablist 键盘模型(roving tabindex):工作区 + 账户 tab 全部参与循环
   const allTabs = [...WORKSPACE_TABS, ...ACCOUNT_TABS] as SidebarCategory[];
   const viewOf = (key: SidebarCategory): AppView =>
-    key === "chat" ? "chat" : key === "learning" ? "learning" : key === "resources" ? "resources" : key;
+    key === "chat"
+      ? "chat"
+      : key === "learning"
+        ? "learning"
+        : key === "resources"
+          ? "resources"
+          : key;
   const onTablistKeyDown = (event: React.KeyboardEvent) => {
     const index = allTabs.indexOf(category);
     let next = index;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % allTabs.length;
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index - 1 + allTabs.length) % allTabs.length;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown")
+      next = (index + 1) % allTabs.length;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+      next = (index - 1 + allTabs.length) % allTabs.length;
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = allTabs.length - 1;
     else return;
@@ -176,7 +224,8 @@ export default function AppSidebar({
         <TooltipTrigger asChild>{button}</TooltipTrigger>
         <TooltipContent side={vertical ? "right" : "bottom"}>
           {label}
-          {(key === "partners" || key === "personalization") && " · " + t("sidebar.account_common")}
+          {(key === "partners" || key === "personalization") &&
+            " · " + t("sidebar.account_common")}
         </TooltipContent>
       </Tooltip>
     );
@@ -185,7 +234,12 @@ export default function AppSidebar({
   /** tabpanel:概览行 + 分区;外层滚动器包住整个 panel(与原版同构) */
   const categoryContent = (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 px-1.5">
-      <div id="category-content" role="tabpanel" aria-labelledby={TAB_META[category].id} className="ly-category-content">
+      <div
+        id="category-content"
+        role="tabpanel"
+        aria-labelledby={TAB_META[category].id}
+        className="ly-category-content"
+      >
         {category === "chat" ? (
           <>
             <div className="ly-overview-row">
@@ -196,13 +250,27 @@ export default function AppSidebar({
               </button>
             </div>
             <section className="ly-navigation-section">
-              <div className="ly-navigation-heading"><span>{t("sidebar.workbench")}</span></div>
+              <div className="ly-navigation-heading">
+                <span>{t("sidebar.workbench")}</span>
+              </div>
               <div className="flex flex-col">
-                {([
-                  { view: "calendar" as AppView, labelKey: "nav.calendar", icon: CalendarDays },
-                  { view: "kanban" as AppView, labelKey: "nav.kanban", icon: Columns3 },
-                  { view: "notebook" as AppView, labelKey: "nav.notebook", icon: NotebookPen },
-                ]).map((row) => {
+                {[
+                  {
+                    view: "calendar" as AppView,
+                    labelKey: "nav.calendar",
+                    icon: CalendarDays,
+                  },
+                  {
+                    view: "kanban" as AppView,
+                    labelKey: "nav.kanban",
+                    icon: Columns3,
+                  },
+                  {
+                    view: "notebook" as AppView,
+                    labelKey: "nav.notebook",
+                    icon: NotebookPen,
+                  },
+                ].map((row) => {
                   const Icon = row.icon;
                   const active = view === row.view;
                   return (
@@ -210,13 +278,20 @@ export default function AppSidebar({
                       <button
                         type="button"
                         onClick={() => go(row.view)}
-                        className={"ly-navigation-row text-left" + (active ? " is-active" : "")}
+                        className={
+                          "ly-navigation-row text-left" +
+                          (active ? " is-active" : "")
+                        }
                         aria-current={active ? "page" : undefined}
                       >
                         <Icon size={16} strokeWidth={1.6} />
-                        <span className="min-w-0 flex-1 truncate">{t(row.labelKey)}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {t(row.labelKey)}
+                        </span>
                       </button>
-                      <span role="tooltip" className="sr-only">{t(row.labelKey)}</span>
+                      <span role="tooltip" className="sr-only">
+                        {t(row.labelKey)}
+                      </span>
                     </div>
                   );
                 })}
@@ -244,12 +319,22 @@ export default function AppSidebar({
               </button>
             </div>
             <section className="ly-navigation-section">
-              <div className="ly-navigation-heading"><span>{t("resources.section_dialogue")}</span></div>
+              <div className="ly-navigation-heading">
+                <span>{t("resources.section_dialogue")}</span>
+              </div>
               <div className="flex flex-col">
-                {([
-                  { view: "chat" as AppView, labelKey: "resources.chat_history", icon: MessageCircle },
-                  { view: "knowledge" as AppView, labelKey: "resources.knowledge_center", icon: Database },
-                ]).map((row) => {
+                {[
+                  {
+                    view: "chat" as AppView,
+                    labelKey: "resources.chat_history",
+                    icon: MessageCircle,
+                  },
+                  {
+                    view: "knowledge" as AppView,
+                    labelKey: "resources.knowledge_center",
+                    icon: Database,
+                  },
+                ].map((row) => {
                   const Icon = row.icon;
                   const active = view === row.view;
                   return (
@@ -257,13 +342,20 @@ export default function AppSidebar({
                       <button
                         type="button"
                         onClick={() => go(row.view)}
-                        className={"ly-navigation-row text-left" + (active ? " is-active" : "")}
+                        className={
+                          "ly-navigation-row text-left" +
+                          (active ? " is-active" : "")
+                        }
                         aria-current={active ? "page" : undefined}
                       >
                         <Icon size={16} strokeWidth={1.6} />
-                        <span className="min-w-0 flex-1 truncate">{t(row.labelKey)}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {t(row.labelKey)}
+                        </span>
                       </button>
-                      <span role="tooltip" className="sr-only">{t(row.labelKey)}</span>
+                      <span role="tooltip" className="sr-only">
+                        {t(row.labelKey)}
+                      </span>
                     </div>
                   );
                 })}
@@ -273,7 +365,13 @@ export default function AppSidebar({
         ) : (
           <div className="ly-overview-row">
             <button type="button" onClick={() => go(viewOf(category))}>
-              {category === "learning" ? <LearningShelfIcon width={16} height={16} /> : category === "partners" ? <PartnersShelfIcon width={16} height={16} /> : <PersonalizationShelfIcon width={16} height={16} />}
+              {category === "learning" ? (
+                <LearningShelfIcon width={16} height={16} />
+              ) : category === "partners" ? (
+                <PartnersShelfIcon width={16} height={16} />
+              ) : (
+                <PersonalizationShelfIcon width={16} height={16} />
+              )}
               <span>{t(TAB_META[category].labelKey)}</span>
             </button>
           </div>
@@ -351,14 +449,18 @@ export default function AppSidebar({
                   onClick={() => go(viewOf(key))}
                   className="ly-category-tab w-10 justify-center px-0"
                 >
-                  {isActive && <span aria-hidden className="ly-category-pill" />}
+                  {isActive && (
+                    <span aria-hidden className="ly-category-pill" />
+                  )}
                   <Icon />
                 </button>
               );
               return (
                 <Tooltip key={key + "-rail"}>
                   <TooltipTrigger asChild>{button}</TooltipTrigger>
-                  <TooltipContent side="right">{t(meta.labelKey)}</TooltipContent>
+                  <TooltipContent side="right">
+                    {t(meta.labelKey)}
+                  </TooltipContent>
                 </Tooltip>
               );
             })}
@@ -375,7 +477,9 @@ export default function AppSidebar({
                   <SquarePen size={17} strokeWidth={1.6} />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right">{t("chat.new_conversation")}</TooltipContent>
+              <TooltipContent side="right">
+                {t("chat.new_conversation")}
+              </TooltipContent>
             </Tooltip>
           </div>
           {palette}
@@ -429,24 +533,31 @@ export default function AppSidebar({
                 <ChevronsLeft size={17} strokeWidth={1.6} />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">{t("sidebar.collapse")}</TooltipContent>
+            <TooltipContent side="bottom">
+              {t("sidebar.collapse")}
+            </TooltipContent>
           </Tooltip>
         </div>
 
-        {/* ly-category-bar:工作区 tabs + 分隔线 + 账户 tabs(收纳组) */}
+        {/* ly-category-bar:工作区 tabs + 分隔线 + 账户 tabs(DT 同形横排:激活项显标签,账户组收纳推右) */}
         <div
           ref={tablistRef}
           role="tablist"
           aria-orientation="horizontal"
           aria-label={t("shell.categories")}
           onKeyDown={onTablistKeyDown}
-          className="ly-category-bar shrink-0"
+          className="ly-category-bar ly-category-strip shrink-0"
         >
-          <div className="flex flex-col">
-            {WORKSPACE_TABS.map((key) => categoryTab(key, false))}
-          </div>
+          {WORKSPACE_TABS.map((key) => categoryTab(key, false))}
           <span aria-hidden className="ly-category-divider" />
-          <div className="ly-account-tabs is-tucked">
+          <div
+            className={
+              "ly-account-tabs" +
+              (category === "partners" || category === "personalization"
+                ? ""
+                : " is-tucked")
+            }
+          >
             {ACCOUNT_TABS.map((key) => categoryTab(key, false))}
           </div>
         </div>
@@ -466,7 +577,9 @@ export default function AppSidebar({
                 <span className="truncate">{t("chat.new_conversation")}</span>
               </button>
             </TooltipTrigger>
-            <TooltipContent side="top">{shortcutLabel(SHORTCUTS.newChat)}</TooltipContent>
+            <TooltipContent side="top">
+              {shortcutLabel(SHORTCUTS.newChat)}
+            </TooltipContent>
           </Tooltip>
         </div>
 
