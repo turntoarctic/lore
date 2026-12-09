@@ -2,19 +2,47 @@
  *  ly-chat-head (title w/ inline rename + actions menu) over a masked
  *  960px scroll column (activity header w/ live timer + collapsible
  *  process rows) and a pinned 26px-radius composer with a single
- *  send/stop button. Enter sends, Shift+Enter breaks, IME-guarded. */
-import { useCallback, useEffect, useRef, useState } from "react";
+ *  send/stop button. Enter sends, Shift+Enter breaks, IME-guarded.
+ *  DT parity: markdown bodies (no raw HTML), per-message ops (edit &
+ *  re-answer / regenerate / delete-tail / save-to-notebook), turn
+ *  navigator (‹ › by user+assistant pair) and starter suggestions. */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, Check, ChevronRight, Copy, Loader2, MoreHorizontal, Pencil, PenLine, Square, Trash2 } from "lucide-react";
+import {
+  ArrowUp,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Loader2,
+  MoreHorizontal,
+  NotebookPen,
+  Pencil,
+  PenLine,
+  RefreshCw,
+  Square,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { chatStream, deleteConversation, getConversationMessages, renameConversation } from "./api";
+import {
+  chatStream,
+  deleteConversation,
+  deleteMessage,
+  editMessage,
+  getConversationMessages,
+  getSuggestions,
+  renameConversation,
+} from "./api";
+import MessageMarkdown from "./MessageMarkdown";
+import SaveToNotebookModal from "./SaveToNotebookModal";
 import { useChatRuntime } from "@/context/chat-runtime";
-import type { Citation } from "../../contracts";
+import type { ChatRequest, Citation } from "../../contracts";
 
 interface ToolStep {
   name: string;
@@ -28,12 +56,19 @@ interface ChatMessage {
   content: string;
   tools: ToolStep[];
   citations: Citation[];
+  /** 数据库消息 id(恢复或对账后才有;编辑/重生成等操作靠它) */
+  dbId?: string;
 }
 
 let nextId = 0;
 const newId = () => `msg-${++nextId}`;
 
 const COMPOSER_MAX = 200;
+/** 消息操作钮(复制/菜单):hover 消息即显,键盘可达 */
+const msgActionBtn =
+  "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-muted/55 hover:text-foreground focus-visible:opacity-100 group-hover/msg:opacity-100 [div:hover>&]:opacity-100";
+/** 轮锚点的「当前行」:锚点顶沿越过滚动口顶部该线即视为当前轮 */
+const TURN_ACTIVE_LINE_PX = 140;
 
 /* ---- 助手活动头:orb + 状态标签 + 秒计时 + 过程折叠 ---- */
 function ActivityHeader({
@@ -150,20 +185,37 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
   const [renaming, setRenaming] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [streamStartedAt, setStreamStartedAt] = useState(() => Date.now());
+  const [editing, setEditing] = useState<{ dbId: string; draft: string } | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [savingMessage, setSavingMessage] = useState<ChatMessage | null>(null);
+  const [turn, setTurn] = useState(0); // 当前轮索引(按滚动口位置推算)
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const followRef = useRef(true); // 自动跟随钉底;滚轮向上等行为解除
+  // 打字机:流式期间 delta 进缓冲,每帧只向消息追加一小段
+  const pendingRef = useRef("");
+  const drainRef = useRef<number | null>(null);
+  const turnRefs = useRef(new Map<string, HTMLDivElement>());
 
   const conversation = runtime.conversations?.find((row) => row.id === activeId) ?? null;
   const streaming = runtime.streaming;
   const setStreaming = runtime.setStreaming;
 
+  const stopDrain = useCallback(() => {
+    if (drainRef.current !== null) {
+      cancelAnimationFrame(drainRef.current);
+      drainRef.current = null;
+    }
+  }, []);
+
   // 卸载(切页/切区)时中止进行中的流并复位 runtime 状态,避免悬挂的 streaming 标记
   useEffect(
     () => () => {
       abortRef.current?.abort();
+      stopDrain();
+      pendingRef.current = "";
       runtime.setStreaming(false);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -174,6 +226,9 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setEditing(null);
+    setTurn(0);
+    turnRefs.current.clear();
     followRef.current = true;
     if (!activeId) {
       setMessages([]);
@@ -185,6 +240,7 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
         setMessages(
           items.map((m) => ({
             id: m.id,
+            dbId: m.id,
             role: m.role === "assistant" ? "assistant" : "user",
             content: m.content,
             tools: [],
@@ -199,6 +255,21 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
       cancelled = true;
     };
   }, [activeId, workspaceId]);
+
+  // 开局建议词(chat_starters 未配置为空 → 不渲染建议行)
+  useEffect(() => {
+    let cancelled = false;
+    getSuggestions(workspaceId)
+      .then((items) => {
+        if (!cancelled) setSuggestions(items);
+      })
+      .catch(() => {
+        if (!cancelled) setSuggestions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
 
   // 自动跟随:钉底时内容变化(流式 delta/图片沉降/composer 增高)贴底;
   // 滚回距底 <80px 恢复跟随
@@ -215,6 +286,35 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
     }
   }, []);
 
+  // 轮锚点 = 每条 user 消息(轮 = 成对 user+assistant)
+  const turnAnchors = useMemo(() => messages.filter((m) => m.role === "user"), [messages]);
+
+  // 当前轮:滚动口顶部下方 140px 线以上最近的锚点(参照 DT TurnNavigator)
+  const updateTurn = useCallback(() => {
+    const c = scrollRef.current;
+    if (!c || turnAnchors.length === 0) return;
+    const top = c.getBoundingClientRect().top;
+    let current = 0;
+    for (let i = 0; i < turnAnchors.length; i++) {
+      const el = turnRefs.current.get(turnAnchors[i].id);
+      if (!el) continue;
+      if (el.getBoundingClientRect().top - top <= TURN_ACTIVE_LINE_PX) current = i;
+      else break;
+    }
+    setTurn((prev) => (prev === current ? prev : current));
+  }, [turnAnchors]);
+
+  const jumpToTurn = (index: number) => {
+    const anchor = turnAnchors[index];
+    const el = anchor && turnRefs.current.get(anchor.id);
+    const c = scrollRef.current;
+    if (!el || !c) return;
+    c.scrollTo({
+      top: c.scrollTop + el.getBoundingClientRect().top - c.getBoundingClientRect().top - 8,
+      behavior: "smooth",
+    });
+  };
+
   const updateLast = (fn: (m: ChatMessage) => ChatMessage) =>
     setMessages((prev) => {
       if (prev.length === 0) return prev;
@@ -222,6 +322,30 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
       next[next.length - 1] = fn(next[next.length - 1]);
       return next;
     });
+
+  // 打字机:每帧从缓冲取一小段追加到最后一条消息;缓冲为空即停
+  const drainFrame = useCallback(() => {
+    drainRef.current = null;
+    const buffer = pendingRef.current;
+    if (!buffer) return;
+    const step = Math.max(4, Math.ceil(buffer.length / 8));
+    pendingRef.current = buffer.slice(step);
+    updateLast((m) => ({ ...m, content: m.content + buffer.slice(0, step) }));
+    if (pendingRef.current) drainRef.current = requestAnimationFrame(drainFrame);
+  }, []);
+
+  const queueDrain = useCallback(() => {
+    if (drainRef.current === null) drainRef.current = requestAnimationFrame(drainFrame);
+  }, [drainFrame]);
+
+  // 上轮缓冲若未排空,先同步落到旧消息,避免串进新消息
+  const flushPending = useCallback(() => {
+    if (!pendingRef.current) return;
+    const rest = pendingRef.current;
+    pendingRef.current = "";
+    stopDrain();
+    updateLast((m) => ({ ...m, content: m.content + rest }));
+  }, [stopDrain]);
 
   // textarea 自增高:min 28px(会话中)/64px(空屏),上限 200px,超出内部滚动
   const autoGrow = () => {
@@ -232,15 +356,12 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
     el.style.height = Math.min(Math.max(el.scrollHeight, min), COMPOSER_MAX) + "px";
   };
 
-  async function send() {
-    const text = input.trim();
-    if (!text || streaming) return;
+  /* ---- 共用:追加空助手消息并跑一条流(普通发送与 regenerate 共用) ---- */
+  async function runAssistantStream(body: ChatRequest) {
+    flushPending();
     setError(null);
-    setInput("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
     setMessages((prev) => [
       ...prev,
-      { id: newId(), role: "user", content: text, tools: [], citations: [] },
       { id: newId(), role: "assistant", content: "", tools: [], citations: [] },
     ]);
     setStreamStartedAt(Date.now());
@@ -251,9 +372,12 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
     try {
       await chatStream(
         workspaceId,
-        { message: text, conversation_id: activeId, use_rag: useRag, regenerate: false },
+        body,
         {
-          onToken: (content) => updateLast((m) => ({ ...m, content: m.content + content })),
+          onToken: (content) => {
+            pendingRef.current += content;
+            queueDrain();
+          },
           onToolCall: (name, args) =>
             updateLast((m) => ({ ...m, tools: [...m.tools, { name, args }] })),
           onToolResult: (name, content) =>
@@ -265,7 +389,10 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
             })),
           onCitations: (sources) => updateLast((m) => ({ ...m, citations: sources })),
           onDone: (cid) => {
-            if (cid) runtime.setActiveId(cid);
+            if (cid) {
+              runtime.setActiveId(cid);
+              reconcileIds(cid);
+            }
             runtime.bumpRefresh();
           },
           onError: (detail) => setError(detail),
@@ -282,6 +409,117 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
       runtime.bumpRefresh();
     }
   }
+
+  // 流结束后按服务器对账出真实消息 id(编辑/重生成等操作靠它);
+  // 长度对不上(不可能的对不上轮次)就放弃,不影响正文展示
+  function reconcileIds(cid: string) {
+    getConversationMessages(workspaceId, cid)
+      .then((items) => {
+        setMessages((prev) =>
+          prev.length === items.length
+            ? prev.map((m, i) => (m.dbId ? m : { ...m, dbId: items[i].id }))
+            : prev,
+        );
+      })
+      .catch(() => {});
+  }
+
+  async function send() {
+    const text = input.trim();
+    if (!text || streaming) return;
+    flushPending(); // 上轮打字缓冲先落回旧助手消息,再追加新 user 消息
+    setInput("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+    setMessages((prev) => [
+      ...prev,
+      { id: newId(), role: "user", content: text, tools: [], citations: [] },
+    ]);
+    // regenerate=true:服务端忽略 message、不落新 user 消息,但 HTTP 层仍要求带
+    void runAssistantStream({
+      message: text,
+      conversation_id: activeId,
+      use_rag: useRag,
+      regenerate: false,
+    });
+  }
+
+  // regenerate 流:服务端跳过 RAG 且忽略 message,故两处都按 false/"" 传
+  async function regenerateTail() {
+    if (!activeId || streaming) return;
+    await runAssistantStream({
+      message: "",
+      conversation_id: activeId,
+      use_rag: false,
+      regenerate: true,
+    });
+  }
+
+  /* ---- 消息操作:编辑重答 / 重新生成 / 删除其后 ---- */
+  async function commitEdit() {
+    if (!editing || !activeId || streaming) return;
+    const target = editing;
+    const next = target.draft.trim();
+    if (!next) return;
+    flushPending();
+    try {
+      await editMessage(workspaceId, activeId, target.dbId, next);
+      setEditing(null);
+      // 后端已删该消息之后的全部消息;本地同步截断,再以 regenerate 流重答
+      setMessages((prev) => {
+        const i = prev.findIndex((m) => m.dbId === target.dbId);
+        if (i === -1) return prev;
+        const kept = prev.slice(0, i + 1);
+        kept[i] = { ...kept[i], content: next, tools: [], citations: [] };
+        return kept;
+      });
+      await regenerateTail();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setEditing(null);
+    }
+  }
+
+  async function regenerateFrom(message: ChatMessage) {
+    if (!message.dbId || !activeId || streaming) return;
+    flushPending();
+    try {
+      await deleteMessage(workspaceId, activeId, message.dbId);
+      const target = message.dbId;
+      setMessages((prev) => {
+        const i = prev.findIndex((m) => m.dbId === target);
+        return i === -1 ? prev : prev.slice(0, i);
+      });
+      await regenerateTail();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function deleteFrom(message: ChatMessage) {
+    if (!message.dbId || !activeId || streaming) return;
+    if (!window.confirm(t("chat.message_delete_confirm"))) return;
+    flushPending();
+    try {
+      await deleteMessage(workspaceId, activeId, message.dbId);
+      const target = message.dbId;
+      setMessages((prev) => {
+        const i = prev.findIndex((m) => m.dbId === target);
+        return i === -1 ? prev : prev.slice(0, i);
+      });
+      runtime.bumpRefresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  // 建议词点击:填入 composer 并聚焦(等 DOM 更新后再量高度)
+  const pickSuggestion = (text: string) => {
+    setInput(text);
+    requestAnimationFrame(() => {
+      autoGrow();
+      textareaRef.current?.focus();
+    });
+  };
 
   /* ---- 页头:标题就地改名 ---- */
   const startRename = () => {
@@ -416,7 +654,10 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
             followRef.current = false;
             releaseFollow();
           }}
-          onScroll={releaseFollow}
+          onScroll={() => {
+            releaseFollow();
+            updateTurn();
+          }}
           className="min-h-0 w-full flex-1 overflow-y-auto pt-6 [scrollbar-gutter:stable_both-edges] [overflow-anchor:none]"
           style={{
             paddingBottom: 48,
@@ -428,31 +669,106 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
         >
           <div data-chat-column className="mx-auto w-full max-w-[960px] space-y-9 px-6">
             {messages.length === 0 && (
-              <div className="flex h-[46vh] items-center justify-center text-muted-foreground">
-                {t("chat.empty")}
+              <div className="flex min-h-[46vh] flex-col items-center justify-center gap-5 text-muted-foreground">
+                <div>{t("chat.empty")}</div>
+                {suggestions.length > 0 && (
+                  <div className="flex max-w-[640px] flex-wrap justify-center gap-2">
+                    {suggestions.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => pickSuggestion(s)}
+                        className="max-w-full truncate rounded-full border bg-background px-3.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {messages.map((m) =>
               m.role === "user" ? (
-                <div key={m.id} className="flex w-full justify-end">
-                  <div className="flex max-w-[75%] flex-col items-end gap-1.5">
-                    <div
-                      dir="auto"
-                      className="rounded-2xl bg-muted px-4 py-2.5 text-[14px] leading-relaxed text-foreground shadow-sm"
-                    >
-                      <div className="whitespace-pre-wrap break-words">{m.content}</div>
-                    </div>
+                <div
+                  key={m.id}
+                  ref={(el) => {
+                    if (el) turnRefs.current.set(m.id, el);
+                    else turnRefs.current.delete(m.id);
+                  }}
+                  className="flex w-full justify-end"
+                >
+                  <div className="group/um relative flex max-w-[75%] flex-col items-end gap-1.5">
+                    {editing && m.dbId === editing.dbId ? (
+                      <div className="w-full min-w-[280px] rounded-2xl border bg-background px-3.5 py-2.5 shadow-sm">
+                        <textarea
+                          autoFocus
+                          rows={3}
+                          dir="auto"
+                          value={editing.draft}
+                          onChange={(e) => setEditing({ dbId: editing.dbId, draft: e.target.value })}
+                          onKeyDown={(e) => {
+                            const ime = e.nativeEvent.isComposing || e.keyCode === 229;
+                            if (e.key === "Enter" && !(e.shiftKey || ime)) {
+                              e.preventDefault();
+                              void commitEdit();
+                            } else if (e.key === "Escape") setEditing(null);
+                          }}
+                          className="max-h-40 w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none"
+                        />
+                        <div className="mt-2 flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditing(null)}
+                            className="rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground"
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              <X size={12} /> {t("chat.edit_cancel")}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!editing.draft.trim() || streaming}
+                            onClick={() => void commitEdit()}
+                            className="rounded-lg bg-primary px-2.5 py-1 text-xs text-primary-foreground transition-transform hover:scale-[1.03] disabled:pointer-events-none disabled:opacity-45"
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              <Check size={12} /> {t("chat.edit_save")}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        {m.dbId && !editing && (
+                          <button
+                            type="button"
+                            aria-label={t("chat.edit")}
+                            title={t("chat.edit")}
+                            onClick={() => m.dbId && setEditing({ dbId: m.dbId, draft: m.content })}
+                            className="absolute -left-8 top-1.5 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-muted/55 hover:text-foreground focus-visible:opacity-100 group-hover/um:opacity-100 [@media(hover:none)]:opacity-100"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        )}
+                        <div
+                          dir="auto"
+                          className="rounded-2xl bg-muted px-4 py-2.5 text-[14px] leading-relaxed text-foreground shadow-sm"
+                        >
+                          <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
               ) : (
-                <div key={m.id} className="w-full">
+                <div key={m.id} className="group/msg w-full">
                   <ActivityHeader
                     tools={m.tools}
                     streaming={streaming && m === messages[messages.length - 1]}
                     startedAt={streamStartedAt}
                   />
-                  <div role="article" aria-live="polite" aria-atomic="false" dir="auto">
-                    <div className="whitespace-pre-wrap break-words text-[16px] leading-[1.75]">{m.content}</div>
+                  <div role="article" aria-live="polite" aria-atomic="false" dir="auto" className="break-words">
+                    <MessageMarkdown content={m.content} />
                   </div>
                   {m.citations.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
@@ -470,6 +786,35 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
                   {!(streaming && m === messages[messages.length - 1]) && m.content && (
                     <div className="mt-3 flex items-center gap-1">
                       <CopyButton text={m.content} />
+                      {m.dbId && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-haspopup="menu"
+                              aria-label={t("chat.message_actions")}
+                              title={t("chat.message_actions")}
+                              className={msgActionBtn}
+                            >
+                              <MoreHorizontal size={15} />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-52">
+                            <DropdownMenuItem onClick={() => void regenerateFrom(m)}>
+                              <RefreshCw size={14} /> {t("chat.regenerate")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setSavingMessage(m)}>
+                              <NotebookPen size={14} /> {t("chat.save_to_notebook")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => void deleteFrom(m)}
+                            >
+                              <Trash2 size={14} /> {t("chat.message_delete")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </div>
                   )}
                 </div>
@@ -478,6 +823,39 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
             <div ref={endRef} className="h-px w-full" />
           </div>
         </div>
+
+        {/* 轮导航器:右缘 ‹ ›,按轮(成对 user+assistant)跳滚;≥2 轮才出现 */}
+        {turnAnchors.length >= 2 && (
+          <nav
+            aria-label={t("chat.turn_navigator")}
+            className="absolute right-6 top-1/2 z-20 hidden -translate-y-1/2 items-center gap-0.5 rounded-full border bg-background/85 py-1 shadow-sm backdrop-blur sm:flex"
+          >
+            <button
+              type="button"
+              aria-label={t("chat.turn_prev")}
+              disabled={turn <= 0}
+              onClick={() => jumpToTurn(turn - 1)}
+              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <span
+              aria-live="polite"
+              className="min-w-9 text-center text-[11px] tabular-nums text-muted-foreground"
+            >
+              {t("chat.turn_pos", { current: turn + 1, total: turnAnchors.length })}
+            </span>
+            <button
+              type="button"
+              aria-label={t("chat.turn_next")}
+              disabled={turn >= turnAnchors.length - 1}
+              onClick={() => jumpToTurn(turn + 1)}
+              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+            >
+              <ChevronRight size={14} />
+            </button>
+          </nav>
+        )}
 
         {/* Composer:钉底,rounded-[26px] 表面;单按钮状态机 */}
         <div className="relative shrink-0">
@@ -551,6 +929,16 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
           </div>
         </div>
       </div>
+
+      {savingMessage && (
+        <SaveToNotebookModal
+          workspaceId={workspaceId}
+          content={savingMessage.content}
+          conversationId={activeId}
+          messageId={savingMessage.dbId ?? null}
+          onClose={() => setSavingMessage(null)}
+        />
+      )}
     </div>
   );
 }
@@ -573,7 +961,7 @@ function CopyButton({ text }: { text: string }) {
           // 剪贴板不可用时静默
         }
       }}
-      className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-muted/55 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [div:hover>&]:opacity-100"
+      className={msgActionBtn}
       data-copy-done={copied || undefined}
     >
       {copied ? <Check size={15} /> : <Copy size={15} />}

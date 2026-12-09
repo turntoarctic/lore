@@ -22,6 +22,7 @@ import { exactTime, relativeTime } from "@/lib/relative-time";
 // kind → 图标/标签/色调(参考 favorite-kinds;色值取自 DT folder 调色板)
 const KIND_META: Record<string, { labelKey: string; icon: LucideIcon; tone: string }> = {
   chat: { labelKey: "notebook.kind_chat", icon: MessageSquare, tone: "#4f86f7" },
+  chat_snippet: { labelKey: "notebook.kind_chat", icon: MessageSquare, tone: "#4f86f7" }, // 聊天页「保存到笔记本」落库的 kind
   research: { labelKey: "notebook.kind_research", icon: Search, tone: "#43b05c" },
   reading: { labelKey: "notebook.kind_reading", icon: BookOpen, tone: "#1fb5a8" },
   question: { labelKey: "notebook.kind_question", icon: FileQuestion, tone: "#f07b3f" },
