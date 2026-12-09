@@ -1,37 +1,44 @@
-/** 应用壳:状态路由(console/login/register,不引 react-router)+ console 布局(sidebar-10 block:可折叠侧栏 + inset 头部)。 */
+/** 应用壳:状态路由(console/login/register,不引 react-router)。
+ *  布局为 Lore 自有壳层(布局模式移植自 DeepTutor):AppShell 双栏/抽屉、
+ *  分类 tab 侧栏、九个顶级视图(聊天/日历/看板/笔记本/学习/资料/知识库/
+ *  伙伴/个性化)。配色沿用 Lore 主题。 */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ChatPage from "./pages/chat/ChatPage";
 import KnowledgePage from "./pages/knowledge/KnowledgePage";
+import LearningPage from "./pages/learning/LearningPage";
+import ResourcesPage from "./pages/resources/ResourcesPage";
+import CalendarPage from "./pages/calendar/CalendarPage";
+import TaskBoardPage from "./pages/kanban/TaskBoardPage";
+import NotebookPage from "./pages/notebook/NotebookPage";
+import PartnersPage from "./pages/partners/PartnersPage";
+import PersonalizationPage from "./pages/personalization/PersonalizationPage";
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
-import AppSidebar from "./components/AppSidebar";
-import { Separator } from "@/components/ui/separator";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import AppShell from "./components/layout/app-shell";
+import { PageBar } from "./components/layout/page-bar";
+import AppSidebar from "./components/sidebar/app-sidebar";
+import { ChatRuntimeProvider } from "./context/chat-runtime";
 import { clearToken, fetchMe, getToken, logout } from "./lib/auth";
 import { createWorkspace, listWorkspaces } from "./lib/workspaces";
+import type { AppView } from "./lib/views";
 import type { AuthUser, WorkspaceInfo } from "./contracts";
 
 type View = "console" | "login" | "register";
-type Tab = "chat" | "knowledge";
 
 const WS_KEY = "lore-ws";
 
 export default function App() {
   const { t } = useTranslation();
   const [view, setView] = useState<View>("login");
-  const [tab, setTab] = useState<Tab>("chat");
+  const [page, setPage] = useState<AppView>("chat");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checking, setChecking] = useState(() => Boolean(getToken()));
   const [workspaces, setWorkspaces] = useState<WorkspaceInfo[] | null>(null);
   const [wsId, setWsId] = useState<string | null>(null);
   const [wsError, setWsError] = useState<string | null>(null);
 
-  // 挂载时有 token 则验证;验证期间渲染 null 防登录页闪烁;失败清 token 回 login
+  // 挂载时有 token 则验证;失败清 token 回 login
   useEffect(() => {
     if (!getToken()) return;
     fetchMe()
@@ -46,7 +53,7 @@ export default function App() {
       .finally(() => setChecking(false));
   }, []);
 
-  // console 就绪后拉工作区列表;恢复上次选中(lore-ws),否则默认区
+  // console 就绪后拉工作区列表;恢复上次选中,否则默认区
   useEffect(() => {
     if (!user) return;
     listWorkspaces()
@@ -74,6 +81,7 @@ export default function App() {
     const ws = await createWorkspace(name);
     setWorkspaces((prev) => [...(prev ?? []), ws]);
     switchWs(ws.id);
+    return ws;
   };
 
   if (checking) return null;
@@ -92,7 +100,6 @@ export default function App() {
     return <RegisterPage onSwitchLogin={() => setView("login")} />;
   }
   if (!user) return null;
-  // 工作区未就绪:加载中渲染 null,失败给出错误提示
   if (!wsId) {
     return wsError ? (
       <div
@@ -104,49 +111,69 @@ export default function App() {
     ) : null;
   }
 
+  const PAGE_LABEL: Record<AppView, string> = {
+    chat: t("nav.chat"),
+    calendar: t("nav.calendar"),
+    kanban: t("nav.kanban"),
+    notebook: t("nav.notebook"),
+    learning: t("nav.learning"),
+    resources: t("nav.resources"),
+    knowledge: t("nav.knowledge"),
+    partners: t("nav.partners"),
+    personalization: t("nav.personalization"),
+  };
+
+  const renderPage = () => {
+    switch (page) {
+      case "chat":
+        return <ChatPage key={wsId} workspaceId={wsId} />;
+      case "calendar":
+        return <CalendarPage />;
+      case "kanban":
+        return <TaskBoardPage key={wsId} workspaceId={wsId} />;
+      case "notebook":
+        return <NotebookPage />;
+      case "learning":
+        return <LearningPage />;
+      case "resources":
+        return <ResourcesPage workspaceId={wsId} onNavigate={setPage} />;
+      case "knowledge":
+        return <KnowledgePage key={wsId} workspaceId={wsId} />;
+      case "partners":
+        return <PartnersPage />;
+      case "personalization":
+        return <PersonalizationPage />;
+    }
+  };
+
   return (
-    <SidebarProvider>
-      <AppSidebar
-        page={tab}
-        onNavigate={setTab}
-        user={user}
-        onLogout={() => {
-          void logout();
-          setUser(null);
-          setView("login");
-          setWorkspaces(null);
-          setWsId(null);
-          setWsError(null);
-        }}
-        workspaces={workspaces ?? []}
-        activeWorkspaceId={wsId}
-        onSwitch={switchWs}
-        onCreate={handleCreate}
-      />
-      <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2">
-          <div className="flex flex-1 items-center gap-2 px-3">
-            <SidebarTrigger />
-            <Separator
-              orientation="vertical"
-              className="mr-2 data-[orientation=vertical]:h-4"
-            />
-            <span className="line-clamp-1 text-sm">
-              {tab === "chat" ? t("nav.chat") : t("nav.knowledge")}
-            </span>
-          </div>
-        </header>
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-4xl px-4 py-6">
-            {/* key=wsId:切换工作区时重挂载页面,消息/文档列表按区隔离 */}
-            {tab === "chat" ? (
-              <ChatPage key={wsId} workspaceId={wsId} />
-            ) : (
-              <KnowledgePage key={wsId} workspaceId={wsId} />
-            )}
-          </div>
-        </main>
-      </SidebarInset>
-    </SidebarProvider>
+    <ChatRuntimeProvider workspaceId={wsId}>
+      <AppShell
+        sidebar={
+          <AppSidebar
+            view={page}
+            onNavigate={setPage}
+            workspaceId={wsId}
+            workspaces={workspaces ?? []}
+            activeWorkspaceId={wsId}
+            onSwitchWorkspace={switchWs}
+            onCreateWorkspace={handleCreate}
+            user={user}
+            onLogout={() => {
+              void logout();
+              setUser(null);
+              setView("login");
+              setWorkspaces(null);
+              setWsId(null);
+              setWsError(null);
+            }}
+            onNewChat={() => setPage("chat")}
+          />
+        }
+        pageBar={<PageBar featureLabel={PAGE_LABEL[page]} />}
+      >
+        <main className="h-full min-h-0">{renderPage()}</main>
+      </AppShell>
+    </ChatRuntimeProvider>
   );
 }

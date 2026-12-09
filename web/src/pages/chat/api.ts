@@ -1,5 +1,15 @@
-/** Chat 页面 API：SSE 流式对话（/api/workspaces/{wid}/chat）。 */
-import type { ChatRequest, ChatStreamHandlers } from "../../contracts";
+/** Chat 页面 API:SSE 流式对话 + 历史会话(均挂在 /api/workspaces/{wid} 下)。 */
+import type {
+  ChatRequest,
+  ChatStreamHandlers,
+  ConversationInfo,
+  ConversationList,
+  MessageInfo,
+  MessageList,
+} from "../../contracts";
+import i18n from "../../i18n";
+import { BASE, check } from "../../lib/api-client";
+import { authHeaders } from "../../lib/auth";
 import { streamSse } from "../../lib/sse";
 
 /** 流式聊天 */
@@ -10,4 +20,54 @@ export function chatStream(
   signal: AbortSignal,
 ): Promise<void> {
   return streamSse(`/workspaces/${encodeURIComponent(workspaceId)}/chat`, body, handlers, signal);
+}
+
+/** 历史会话列表(最新在前,有界) */
+export async function listConversations(workspaceId: string): Promise<ConversationInfo[]> {
+  const res = await fetch(
+    `${BASE}/workspaces/${encodeURIComponent(workspaceId)}/conversations`,
+    { headers: authHeaders() },
+  );
+  return (await check<ConversationList>(res)).items;
+}
+
+/** 重命名会话(空标题回退 None) */
+export async function renameConversation(
+  workspaceId: string,
+  conversationId: string,
+  title: string,
+): Promise<ConversationInfo> {
+  const res = await fetch(
+    `/api/workspaces/${encodeURIComponent(workspaceId)}/conversations/${encodeURIComponent(conversationId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ title }),
+    },
+  );
+  return check<ConversationInfo>(res);
+}
+
+/** 删除会话及其消息(204);跨区/不存在 404 */
+export async function deleteConversation(
+  workspaceId: string,
+  conversationId: string,
+): Promise<void> {
+  const res = await fetch(
+    `/api/workspaces/${encodeURIComponent(workspaceId)}/conversations/${encodeURIComponent(conversationId)}`,
+    { method: "DELETE", headers: authHeaders() },
+  );
+  if (!res.ok) throw new Error(i18n.t("lib.request_failed", { status: res.status }));
+}
+
+/** 恢复一条历史会话的消息(最旧在前);跨区/不存在时后端 404 */
+export async function getConversationMessages(
+  workspaceId: string,
+  conversationId: string,
+): Promise<MessageInfo[]> {
+  const res = await fetch(
+    `${BASE}/workspaces/${encodeURIComponent(workspaceId)}/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { headers: authHeaders() },
+  );
+  return (await check<MessageList>(res)).items;
 }

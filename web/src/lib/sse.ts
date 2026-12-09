@@ -2,6 +2,7 @@
 import i18n from "../i18n";
 import type { ChatEvent, ChatStreamHandlers, ResearchRequest } from "../contracts";
 import { BASE } from "./api-client";
+import { authHeaders } from "./auth";
 
 /** 解析单个 SSE 块中所有 "data: " 行并按类型分发 */
 function emitBlock(block: string, handlers: ChatStreamHandlers): void {
@@ -49,7 +50,7 @@ export async function streamSse(
 ): Promise<void> {
   const res = await fetch(`${BASE}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(body),
     signal,
   });

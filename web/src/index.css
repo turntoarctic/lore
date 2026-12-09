@@ -103,3 +103,230 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ---- DeepTutor sidebar structure classes (colors = Lore tokens) ---- */
+
+/* 分类 tab 条 */
+.ly-category-bar {
+  padding: 0 0.5rem;
+}
+.ly-category-divider {
+  display: block;
+  height: 1px;
+  margin: 0.375rem 0.375rem;
+  background: var(--border);
+}
+.ly-account-tabs.is-tucked {
+  opacity: 0.72;
+  transition: opacity 150ms;
+}
+.ly-account-tabs.is-tucked:hover,
+.ly-account-tabs.is-tucked:focus-within {
+  opacity: 1;
+}
+/* 收纳态:标签隐藏,只留图标;hover / 键盘聚焦 / 含激活项时展开 */
+.ly-account-tabs.is-tucked .ly-category-tab > span:not(.ly-category-pill) {
+  display: none;
+}
+.ly-account-tabs.is-tucked:hover .ly-category-tab > span,
+.ly-account-tabs.is-tucked:focus-within .ly-category-tab > span,
+.ly-account-tabs.is-tucked .ly-category-tab.is-active > span {
+  display: inline;
+}
+/* 激活 tab 的药丸底(静态 pill + 过渡) */
+.ly-category-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  z-index: -1;
+}
+.ly-category-tab {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  transition: color 120ms, background-color 120ms;
+}
+.ly-category-tab:hover {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+}
+.ly-category-tab.is-active {
+  color: var(--foreground);
+  font-weight: 500;
+}
+/* shelf 图标:激活/悬停时填充 */
+.ly-category-tab .ly-shelf-fill {
+  fill: transparent;
+  transition: fill 150ms;
+}
+.ly-category-tab:hover .ly-shelf-fill {
+  fill: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+.ly-category-tab.is-active .ly-shelf-fill {
+  fill: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+/* 概览行 / 导航行 / 分区 */
+.ly-overview-row > a,
+.ly-overview-row > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground);
+  transition: background-color 120ms;
+}
+.ly-overview-row > a:hover,
+.ly-overview-row > button:hover {
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+}
+.ly-navigation-section {
+  margin-top: 0.375rem;
+}
+.ly-navigation-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--muted-foreground);
+}
+.ly-navigation-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.3125rem 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--foreground);
+  transition: background-color 120ms;
+}
+.ly-navigation-row:hover {
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+}
+.ly-navigation-row.is-active {
+  background: var(--muted);
+  font-weight: 500;
+}
+.ly-navigation-count {
+  margin-left: 0.25rem;
+  border-radius: 9999px;
+  background: var(--muted);
+  padding: 0 0.375rem;
+  font-size: 0.625rem;
+  color: var(--muted-foreground);
+}
+
+/* 记录列表头与分组 */
+.ly-record-header .ly-navigation-heading h2 {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--muted-foreground);
+}
+.ly-navigation-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.ly-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  padding: 0.25rem;
+  color: var(--muted-foreground);
+  transition: color 120ms, background-color 120ms;
+}
+.ly-nav-icon:hover {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+}
+.ly-record-group > h2 {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: color-mix(in oklab, var(--muted-foreground) 80%, transparent);
+}
+.ly-record-time {
+  font-size: 0.6875rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+/* ---- 功能页标准(容器查询网格 / 27px 页标题 / 动作按钮) ---- */
+.ly-page-container {
+  container-type: inline-size;
+}
+.ly-page-title {
+  font-size: 1.6875rem;
+}
+@container (max-width: 639px) {
+  .ly-page-title {
+    font-size: 1.375rem;
+  }
+}
+.ly-page-icon {
+  display: none;
+}
+.ly-page-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 520px) {
+  .ly-page-grid-2,
+  .ly-page-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ly-page-grid-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 800px) {
+  .ly-page-grid-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (min-width: 1040px) {
+  .ly-page-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 无标题会话的占位文字:斜体呼吸 */
+@keyframes ly-breathing {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.ly-breathing-text {
+  animation: ly-breathing 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ly-breathing-text {
+    animation: none;
+    opacity: 0.6;
+  }
+}

@@ -40,6 +40,32 @@ export interface DocumentList {
   items: DocumentInfo[];
 }
 
+/** 历史会话条目(GET /api/workspaces/{wid}/conversations) */
+export interface ConversationInfo {
+  id: string;
+  /** 首条用户消息截断;None 时回退显示时间 */
+  title: string | null;
+  created_at: string;
+}
+
+/** 历史会话列表响应 */
+export interface ConversationList {
+  items: ConversationInfo[];
+}
+
+/** 单条历史消息(GET .../conversations/{cid}/messages) */
+export interface MessageInfo {
+  id: string;
+  role: string;
+  content: string;
+  created_at: string;
+}
+
+/** 历史消息列表响应 */
+export interface MessageList {
+  items: MessageInfo[];
+}
+
 /** POST /api/auth/login 请求体（注册接口同形，但暂未开放） */
 export interface LoginRequest {
   username: string;
@@ -62,6 +88,8 @@ export interface LoginResponse {
 export interface WorkspaceInfo {
   id: string;
   name: string;
+  /** null = 内置默认区(共享兜底) */
+  user_id: string | null;
   is_default: boolean;
   created_at: string;
 }
