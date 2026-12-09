@@ -243,10 +243,13 @@ export default function AppSidebar({
         {category === "chat" ? (
           <>
             <div className="ly-overview-row">
-              {/* 概览行即新对话入口:重置会话并切到 chat 视图(与页脚按钮同效) */}
+              {/* 概览行即新对话入口:重置会话并切到 chat 视图(原页脚按钮已移除,快捷键提示在行右端) */}
               <button type="button" onClick={startNewChat}>
                 <SquarePen size={16} strokeWidth={1.6} aria-hidden="true" />
                 <span>{t("chat.new_conversation")}</span>
+                <span className="ml-auto text-[11px] text-muted-foreground/70">
+                  {shortcutLabel(SHORTCUTS.newChat)}
+                </span>
               </button>
             </div>
             <section className="ly-navigation-section">
@@ -564,24 +567,6 @@ export default function AppSidebar({
 
         {/* 面板滚动器直接作为 aside 的弹性子项(ly-category-content 在其内) */}
         {categoryContent}
-
-        <div className="flex shrink-0 items-center gap-1 border-t p-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={startNewChat}
-                className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border bg-background px-2 py-1.5 text-sm shadow-sm transition-colors hover:bg-muted/55"
-              >
-                <SquarePen size={16} strokeWidth={1.7} />
-                <span className="truncate">{t("chat.new_conversation")}</span>
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              {shortcutLabel(SHORTCUTS.newChat)}
-            </TooltipContent>
-          </Tooltip>
-        </div>
 
         {!isMobile && (
           <div
