@@ -107,33 +107,30 @@ export default function TaskBoardPage({ workspaceId }: { workspaceId: string }) 
       listTasks(workspaceId),
       listTasks(workspaceId, true),
     ]);
-    // 一次性迁移:服务端为空且本机旧键有数据时按原顺序导入,然后清除该键(有数据则仅清键)
+    // 一次性迁移:服务端为空且本机旧键有数据时按原顺序导入,然后清键(有数据则仅清键)。
+    // 取到即同步删键(StrictMode 会并发跑两次 effect,删键必须先于任何 POST/await 才不重复导入)
     const storageKey = "lore-kanban-" + workspaceId;
     const raw = localStorage.getItem(storageKey);
-    if (raw) {
-      let migrated = active;
-      if (active.length === 0) {
-        try {
-          for (const card of JSON.parse(raw) as { title?: unknown; status?: unknown }[]) {
-            if (typeof card?.title !== "string" || !card.title.trim()) continue;
-            const created = await createTask(workspaceId, {
-              title: card.title.slice(0, 256),
-              status: card.status === "doing" || card.status === "done" ? card.status : "todo",
-              note: null,
-              due_date: null,
-              color: null,
-            });
-            migrated = sortTasks([...migrated, created]);
-          }
-        } catch {
-          // 旧数据损坏或导入中断:已入库的部分照常展示,键仍只消费一次
+    if (raw) localStorage.removeItem(storageKey);
+    let migrated = active;
+    if (raw && active.length === 0) {
+      try {
+        for (const card of JSON.parse(raw) as { title?: unknown; status?: unknown }[]) {
+          if (typeof card?.title !== "string" || !card.title.trim()) continue;
+          const created = await createTask(workspaceId, {
+            title: card.title.slice(0, 256),
+            status: card.status === "doing" || card.status === "done" ? card.status : "todo",
+            note: null,
+            due_date: null,
+            color: null,
+          });
+          migrated = sortTasks([...migrated, created]);
         }
+      } catch {
+        // 旧数据损坏或导入中断:已入库的部分照常展示,键已被消费不会重导
       }
-      localStorage.removeItem(storageKey);
-      setTasks(sortTasks(migrated));
-    } else {
-      setTasks(sortTasks(active));
     }
+    setTasks(sortTasks(migrated));
     setArchivedTasks(sortTasks(archived));
   }, [workspaceId]);
 
@@ -201,16 +198,21 @@ export default function TaskBoardPage({ workspaceId }: { workspaceId: string }) 
       replaceTask(created);
     });
 
-  // 拖拽/箭头跨列:乐观 PATCH {status, position}(置底),失败回滚
+  // 拖拽/箭头跨列:乐观 PATCH {status, position}(置底),失败回滚;
+  // 与其余变更共用 pending 闸(pending 中直接忽略,防止并发拖拽互相回滚)
   const moveTo = (id: string, status: TaskStatus) => {
-    if (showArchived || !tasks) return;
+    if (pending.current || showArchived || !tasks) return;
     const snapshot = tasks;
     const column = snapshot.filter((task) => task.status === status && task.id !== id);
     const position = column.length ? Math.max(...column.map((task) => task.position)) + 1 : 0;
     setTasks(sortTasks(snapshot.map((task) => (task.id === id ? { ...task, status, position } : task))));
-    updateTask(workspaceId, id, { status, position }).catch(() => {
-      setTasks(snapshot);
-      setError(t("kanban.save_error"));
+    void run(async () => {
+      try {
+        replaceTask(await updateTask(workspaceId, id, { status, position }));
+      } catch (e) {
+        setTasks(snapshot);
+        throw e;
+      }
     });
   };
 
