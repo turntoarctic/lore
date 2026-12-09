@@ -51,6 +51,22 @@ async def test_task_partial_update(client, auth, default_wid):
     assert body["note"] is None
 
 
+async def test_patch_null_semantics(client, auth, default_wid):
+    """NOT NULL 列显式传 null → 422(校验拒绝),可空列传 null → 合法清空。"""
+    url = BASE.format(wid=default_wid)
+    task = (await client.post(url, json={"title": "背单词"}, headers=auth)).json()
+
+    resp = await client.patch(f"{url}/{task['id']}", json={"title": None}, headers=auth)
+    assert resp.status_code == 422
+
+    # 可空列清空不动 title
+    await client.patch(f"{url}/{task['id']}", json={"note": "有笔记"}, headers=auth)
+    resp = await client.patch(f"{url}/{task['id']}", json={"note": None}, headers=auth)
+    assert resp.status_code == 200
+    assert resp.json()["note"] is None
+    assert resp.json()["title"] == "背单词"
+
+
 async def test_task_archive_filter(client, auth, default_wid):
     url = BASE.format(wid=default_wid)
     kept = (await client.post(url, json={"title": "进行中"}, headers=auth)).json()

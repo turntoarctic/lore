@@ -15,14 +15,16 @@ class TaskCreate(BaseModel):
 
 
 class TaskUpdate(BaseModel):
-    # 全可选:PATCH 只动请求体里出现的字段
-    title: str | None = None
+    # 全可选:PATCH 只动请求体里出现的字段(default None = 未传)。
+    # NOT NULL 列不用 | None:显式传 null 被 str/bool/int 校验拒成 422,
+    # 而不是setattr(None) 炸 IntegrityError 变 500;可空列保留 | None 供清空。
+    title: str = None
     note: str | None = None
-    status: TaskStatus | None = None
+    status: TaskStatus = None
     due_date: str | None = None
     color: str | None = None
-    archived: bool | None = None
-    position: int | None = None
+    archived: bool = None
+    position: int = None
 
 
 class TaskInfo(BaseModel):
