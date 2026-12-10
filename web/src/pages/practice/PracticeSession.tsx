@@ -40,7 +40,12 @@ export default function PracticeSession({
     else setExitAsk(true);
   };
 
-  const onRated = (question: QuestionInfo, grade: Grade) => {
+  const onRated = (question: QuestionInfo, grade: Grade | "skip") => {
+    if (grade === "skip") {
+      // 跳过:不记作答不计入 saved,直接过
+      setIndex((value) => value + 1);
+      return;
+    }
     if (grade === "again") {
       setQueue((current) => [...current, question]);
       setRepeated((value) => value + 1);
@@ -125,13 +130,13 @@ export default function PracticeSession({
           workspaceId={workspaceId}
           question={queue[index]}
           onRated={(grade) => onRated(queue[index], grade)}
-        />
-      )}
+        />      )}
     </section>
   );
 }
 
-/** 单题一轮:key 随 index 变化,选中/揭示状态随之重置 */
+/** 单题一轮:key 随 index 变化,选中/揭示状态随之重置;
+ *  grade = "skip" 表示跳过(不记作答,直接下一题) */
 function QuestionTurn({
   workspaceId,
   question,
@@ -139,7 +144,7 @@ function QuestionTurn({
 }: {
   workspaceId: string;
   question: QuestionInfo;
-  onRated: (grade: Grade) => void;
+  onRated: (grade: Grade | "skip") => void;
 }) {
   const { t } = useTranslation();
   const [choice, setChoice] = useState<number | null>(null);
@@ -209,7 +214,7 @@ function QuestionTurn({
         </label>
       )}
       {!revealed ? (
-        <div className="mt-5">
+        <div className="mt-5 flex items-center gap-2">
           <button
             type="button"
             disabled={busy}
@@ -217,6 +222,14 @@ function QuestionTurn({
             className="rounded-xl bg-primary px-4 py-2.5 text-sm text-primary-foreground disabled:opacity-50"
           >
             {t("practice.reveal")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onRated("skip")}
+            className="rounded-xl border border-border px-3.5 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground disabled:opacity-50"
+          >
+            {t("practice.skip")}
           </button>
         </div>
       ) : (

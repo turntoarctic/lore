@@ -1,12 +1,13 @@
 /** 题库视图(DT ReviewHome 布局移植:今日复习卡 + 三计数 + 开始复习;
- *  题库/待复习 tabs;从知识库生成。复习 runner 见 PracticeSession。 */
+ *  题库/待复习/错题 tabs,错题可一键补练;行内删题;?question= 深链直开
+ *  单题复习。复习 runner 见 PracticeSession。 */
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ClipboardList, FileUp } from "lucide-react";
+import { Check, ClipboardList, FileUp, RotateCcw, Trash2 } from "lucide-react";
 import { FeaturePage, PageHeader, pageActionClass } from "@/components/layout/feature-page";
 import type { PracticeSummary, QuestionInfo } from "../../contracts";
 import { parseDateTime } from "../calendar/api";
-import { listQuestions, practiceSummary } from "./api";
+import { deleteQuestion, listQuestions, practiceSummary } from "./api";
 import GenerateDialog from "./GenerateDialog";
 import PracticeSession from "./PracticeSession";
 
@@ -24,7 +25,7 @@ export default function PracticePage() {
   const [summary, setSummary] = useState<PracticeSummary | null>(null);
   const [questions, setQuestions] = useState<QuestionInfo[] | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"bank" | "due">("bank");
+  const [tab, setTab] = useState<"bank" | "due" | "mistakes">("bank");
   const [session, setSession] = useState<QuestionInfo[] | null>(null);
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
@@ -47,7 +48,32 @@ export default function PracticePage() {
     void refresh();
   }, [refresh]);
 
+  // 今日复习数定时刷新(60s),页面聚焦时立即刷一次(DT ReviewHome 同款)
+  useEffect(() => {
+    const timer = setInterval(() => void refresh(), 60000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
+
+  // 单题深链:?question=<id> 直开该题复习(会话关闭后清参)
+  useEffect(() => {
+    const questionId = new URLSearchParams(window.location.search).get("question");
+    if (!questionId || questions === null) return;
+    const target = questions.find((q) => q.id === questionId);
+    if (target) setSession([target]);
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questions]);
+
   const dueQuestions = (questions ?? []).filter(isDue);
+  const mistakeIds = new Set(summary?.mistake_ids ?? []);
+  const mistakeQuestions = (questions ?? []).filter((q) => mistakeIds.has(q.id));
 
   const startReview = () => {
     if (dueQuestions.length === 0) {
@@ -70,7 +96,9 @@ export default function PracticePage() {
       ? null
       : tab === "due"
         ? dueQuestions
-        : questions;
+        : tab === "mistakes"
+          ? mistakeQuestions
+          : questions;
 
   return (
     <FeaturePage>
@@ -166,12 +194,13 @@ export default function PracticePage() {
             </div>
           </section>
 
-          {/* 题库 / 待复习 tabs(后端暂无错题列表端点,错题只出计数) */}
+          {/* 题库 / 待复习 / 错题 tabs(错题 = 最新一次作答为「再来」) */}
           <div className="mt-8 flex items-center gap-1" role="tablist" aria-label={t("practice.title")}>
             {(
               [
                 { key: "bank", labelKey: "practice.tab_bank", count: questions?.length },
                 { key: "due", labelKey: "practice.tab_due", count: dueQuestions.length },
+                { key: "mistakes", labelKey: "practice.tab_mistakes", count: mistakeQuestions.length },
               ] as const
             ).map((item) => (
               <button
@@ -193,6 +222,21 @@ export default function PracticePage() {
             ))}
           </div>
 
+          {/* 错题补练:错题 tab 顶部一键开一轮错题练习 */}
+          {tab === "mistakes" && mistakeQuestions.length > 0 && !session && (
+            <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
+              <p className="text-sm text-muted-foreground">{t("practice.mistakes_hint")}</p>
+              <button
+                type="button"
+                onClick={() => setSession(mistakeQuestions)}
+                className={"h-9 shrink-0 px-4 " + pageActionClass("primary")}
+              >
+                <RotateCcw size={14} />
+                {t("practice.mistakes_practice")}
+              </button>
+            </div>
+          )}
+
           {visible === null ? (
             <p role="status" className="py-8 text-sm text-muted-foreground">
               {t("practice.loading")}
@@ -209,7 +253,7 @@ export default function PracticePage() {
               {visible.map((q) => (
                 <li
                   key={q.id}
-                  className="flex min-w-0 items-start gap-3 rounded-xl bg-muted/45 p-4 text-sm"
+                  className="group flex min-w-0 items-start gap-3 rounded-xl bg-muted/45 p-4 text-sm"
                 >
                   <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
                     {q.options ? t("practice.kind_choice") : t("practice.kind_written")}
@@ -228,8 +272,31 @@ export default function PracticePage() {
                           </span>
                         )
                       )}
+                      {mistakeIds.has(q.id) && (
+                        <span className="rounded-full bg-destructive/10 px-1.5 text-destructive">
+                          {t("practice.mistake_chip")}
+                        </span>
+                      )}
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    aria-label={t("practice.delete_question")}
+                    title={t("practice.delete_question")}
+                    onClick={async () => {
+                      if (!window.confirm(t("practice.delete_confirm"))) return;
+                      try {
+                        await deleteQuestion(workspaceId, q.id);
+                        setQuestions((prev) => (prev ?? []).filter((row) => row.id !== q.id));
+                        void refresh();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : String(err));
+                      }
+                    }}
+                    className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-muted hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </li>
               ))}
             </ul>

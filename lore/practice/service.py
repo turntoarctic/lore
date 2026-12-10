@@ -169,8 +169,9 @@ async def record_attempt(
     return attempt
 
 
-async def summary(session: AsyncSession, workspace_id: str) -> dict[str, int]:
-    """{total, due, mistakes};mistakes = 最新一次作答为 again 的题目数。"""
+async def summary(session: AsyncSession, workspace_id: str) -> dict[str, object]:
+    """{total, due, mistakes, mistake_ids};mistakes = 最新一次作答为 again 的题目数,
+    mistake_ids 给出这些题的 id(前端错题列表直接过滤)。"""
     total = len(await list_questions(session, workspace_id))
     due = len(await list_questions(session, workspace_id, due_only=True))
     result = await session.execute(
@@ -181,8 +182,8 @@ async def summary(session: AsyncSession, workspace_id: str) -> dict[str, int]:
     latest: dict[str, str] = {}
     for attempt in result.scalars():
         latest[attempt.question_id] = attempt.grade
-    mistakes = sum(1 for grade in latest.values() if grade == "again")
-    return {"total": total, "due": due, "mistakes": mistakes}
+    mistake_ids = [qid for qid, grade in latest.items() if grade == "again"]
+    return {"total": total, "due": due, "mistakes": len(mistake_ids), "mistake_ids": mistake_ids}
 
 
 async def delete_question(

@@ -66,7 +66,19 @@ export async function recordAttempt(
   return checkDetail<AttemptInfo>(res);
 }
 
-/** {total, due, mistakes};mistakes = 最新一次作答为「再来」的题数 */
+/** 删除题目及其作答记录(204) */
+export async function deleteQuestion(
+  workspaceId: string,
+  questionId: string,
+): Promise<void> {
+  const res = await fetch(
+    `${BASE}/workspaces/${encodeURIComponent(workspaceId)}/practice/questions/${encodeURIComponent(questionId)}`,
+    { method: "DELETE", headers: authHeaders() },
+  );
+  if (!res.ok) throw new Error(i18n.t("lib.request_failed", { status: res.status }));
+}
+
+/** {total, due, mistakes, mistake_ids};mistakes = 最新一次作答为「再来」的题数 */
 export async function practiceSummary(workspaceId: string): Promise<PracticeSummary> {
   const res = await fetch(
     `${BASE}/workspaces/${encodeURIComponent(workspaceId)}/practice/summary`,

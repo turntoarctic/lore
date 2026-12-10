@@ -46,3 +46,4 @@ class PracticeSummary(BaseModel):
     total: int
     due: int
     mistakes: int
+    mistake_ids: list[str] = []

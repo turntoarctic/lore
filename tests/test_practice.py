@@ -354,12 +354,14 @@ async def test_summary_latest_attempt_semantics(client, auth, default_wid, app):
 
     s = (await client.get(f"{url}/summary", headers=auth)).json()
     # due = q1(again → 立即到期)+ q3(未排期);q2 最新 good 已排到未来
-    assert s == {"total": 3, "due": 2, "mistakes": 1}
+    assert (s["total"], s["due"], s["mistakes"]) == (3, 2, 1)
+    assert s["mistake_ids"] == [q1]
 
     # q1 翻盘后不再是错题;q1/q2 排到未来,只剩 q3 到期
     await client.post(f"{url}/questions/{q1}/attempt", json={"grade": "good"}, headers=auth)
     s = (await client.get(f"{url}/summary", headers=auth)).json()
-    assert s == {"total": 3, "due": 1, "mistakes": 0}
+    assert (s["total"], s["due"], s["mistakes"]) == (3, 1, 0)
+    assert s["mistake_ids"] == []
 
 
 # --- delete ---
