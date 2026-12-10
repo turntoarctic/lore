@@ -1,11 +1,89 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en" data-scroll-behavior="smooth">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
+    />
     <title>Lore</title>
+    <meta name="description" content="Agent-native intelligent learning companion" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16x16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32x32.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <!-- Geist / Lora：拉丁字符主字体，走 Google Fonts CDN；
+         离线时回退到 tailwind fontFamily 栈中的系统字体。 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Lora:ital,wght@0,400..700;1,400..700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* tailwind.config.cjs 的 fontFamily 栈引用的 CSS 变量。 */
+      :root {
+        --font-sans: "Geist";
+        --font-serif: "Lora";
+        --font-hangul: "Hangul Sans";
+      }
+      /* Pretendard 韩文子集（license 见 public/fonts/OFL.txt）。 */
+      @font-face {
+        font-family: "Hangul Sans";
+        src: url("/fonts/hangul-sans-variable.woff2") format("woff2");
+        font-weight: 45 930;
+        font-style: normal;
+        font-display: swap;
+        unicode-range: U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7A3, U+D7B0-D7FF;
+      }
+    </style>
+    <script>
+      /* 首帧绘制前恢复主题与 UI 布局标记，避免错误主题闪烁；
+         必须先于 React 执行，与 lib/theme.ts、lib/ui-layout.ts 的存储键保持一致。 */
+      (function () {
+        try {
+          var stored = localStorage.getItem("lore-theme");
+
+          document.documentElement.classList.remove("dark", "theme-glass", "theme-snow");
+
+          if (stored === "dark") {
+            document.documentElement.classList.add("dark");
+          } else if (stored === "glass") {
+            document.documentElement.classList.add("dark", "theme-glass");
+          } else if (stored === "snow") {
+            document.documentElement.classList.add("theme-snow");
+          } else if (stored === "light") {
+            // already clean
+          } else {
+            // Missing, "system", or unrecognized: paint the OS palette for this
+            // load only. Do not freeze it into localStorage.
+            if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+              document.documentElement.classList.add("dark");
+            } else {
+              document.documentElement.classList.add("theme-snow");
+            }
+          }
+        } catch (e) {
+          /* localStorage may be disabled */
+        }
+        // UI layout tokens (see lib/ui-layout.ts) must also paint before React.
+        try {
+          var layout = localStorage.getItem("lore.ui-layout");
+          document.documentElement.setAttribute(
+            "data-ui-layout",
+            layout === "classic" || layout === "modern" ? layout : "modern",
+          );
+        } catch (e) {
+          document.documentElement.setAttribute("data-ui-layout", "modern");
+        }
+        // Paint the Windows desktop frame before hydration and keep its marker
+        // on the document root across navigations.
+        if (/\bOpenLore\/\S+\s+\(Windows(?:;|\))/i.test(navigator.userAgent)) {
+          document.documentElement.dataset.desktopFrame = "windows";
+        }
+      })();
+    </script>
   </head>
-  <body>
+  <body class="font-sans bg-[var(--background)] text-[var(--foreground)]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

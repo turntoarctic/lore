@@ -13,7 +13,9 @@ RUN pnpm install --frozen-lockfile
 
 # ---------- build: type-check + vite production build ----------
 FROM deps AS build
-COPY tsconfig.json vite.config.ts index.html ./
+COPY tsconfig.json vite.config.ts index.html postcss.config.cjs tailwind.config.cjs ./
+COPY public ./public
+COPY scripts ./scripts
 COPY src ./src
 RUN pnpm build
 

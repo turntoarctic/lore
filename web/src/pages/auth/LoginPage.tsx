@@ -1,99 +1,187 @@
-/** 登录页,布局按 DeepTutor (auth)/login:整页居中窄列(max-w-sm),
- *  品牌标题区在卡片外居中,rounded-2xl 卡片内 space-y-5 表单,
- *  全宽主按钮带 loading 文案,卡外注册引导行,底部 tagline。 */
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { Suspense, useCallback, useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "@/router/navigation";
+import Link from "@/router/link";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { login } from "@/lib/auth";
-import type { AuthUser } from "../../contracts";
+import { login, fetchAuthStatus, checkIsFirstUser } from "@/utils/auth";
+import {
+  inheritLoginHash,
+  normalizeInternalReturnPath,
+} from "@/core/auth/return-url";
 
-interface Props {
-  onLogin: (user: AuthUser) => void;
-  onSwitchRegister: () => void;
-}
-
-export default function LoginPage({ onLogin, onSwitchRegister }: Props) {
+function LoginPageContent() {
   const { t } = useTranslation();
-  // 默认账户预填,与后端 ensure_default_user 同值
-  const [username, setUsername] = useState("user@example.com");
-  const [password, setPassword] = useState("12345678");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = normalizeInternalReturnPath(searchParams.get("next"));
+  const resolvedNext = useCallback(
+    () =>
+      inheritLoginHash(
+        next,
+        typeof window === "undefined" ? "" : window.location.hash,
+      ),
+    [next],
+  );
 
-  async function handleSubmit(e: FormEvent) {
+  const registered = searchParams.get("registered") === "1";
+
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    // 已登录则跳过登录页
+    fetchAuthStatus().then((status) => {
+      if (status?.authenticated) {
+        router.replace(resolvedNext());
+        return;
+      }
+      // 还没有任何注册用户 —— 直接前往注册页
+      checkIsFirstUser().then((first) => {
+        if (first) router.replace("/register");
+      });
+    });
+  }, [router, resolvedNext]);
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!username || !password || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      onLogin(await login({ username, password }));
-    } catch {
-      setError(t("auth.loginFailed"));
-      setBusy(false);
+    setError("");
+    setLoading(true);
+
+    const result = await login(username, password);
+
+    if (result.ok) {
+      // 管理员分配的密码从定义上就是临时密码 —— 让用户直接前往
+      // 修改表单，而不是让他们凑合着继续用。
+      router.replace(
+        result.mustChangePassword ? "/profile?change=1" : resolvedNext(),
+      );
+    } else {
+      setError(result.error ?? t("Login failed"));
+      setLoading(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        {/* 标题区(卡外,居中) */}
-        <div className="mb-8 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">Lore</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("auth.loginDesc")}</p>
-        </div>
-
-        <div className="rounded-2xl border px-8 py-8">
-          <form onSubmit={handleSubmit}>
-            <div className="flex flex-col gap-5">
-              {error && (
-                <div role="alert" className="rounded-lg px-3 py-2 text-sm text-destructive">
-                  {error}
-                </div>
-              )}
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="username">{t("auth.username")}</Label>
-                <Input
-                  id="username"
-                  autoComplete="username"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="password">{t("auth.password")}</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? t("auth.signing_in") : t("auth.loginSubmit")}
-              </Button>
-            </div>
-          </form>
-        </div>
-
-        <div className="mt-4 text-center text-sm text-muted-foreground">
-          {t("auth.noAccount")}{" "}
-          <button
-            type="button"
-            onClick={onSwitchRegister}
-            className="underline underline-offset-4 hover:text-foreground"
-          >
-            {t("auth.register")}
-          </button>
-        </div>
-
-        <p className="mt-8 text-center text-[11px] text-muted-foreground">{t("auth.tagline")}</p>
+    <div className="w-full max-w-sm">
+      {/* Logo / 标题 */}
+      <div className="text-center mb-8">
+        <h1 className="font-serif text-2xl font-semibold text-[var(--foreground)] tracking-tight">
+          Lore
+        </h1>
+        <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+          {t("Sign in to your account")}
+        </p>
       </div>
+
+      {/* 注册成功提示 */}
+      {registered && (
+        <div className="mb-4 rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-600 dark:text-green-400">
+          {t("Account created! Sign in to continue.")}
+        </div>
+      )}
+
+      {/* 卡片 */}
+      <div className="bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-sm px-8 py-8">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* 邮箱或用户名 */}
+          <div>
+            <label
+              htmlFor="username"
+              className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
+            >
+              {t("Email or username")}
+            </label>
+            <input
+              id="username"
+              type="text"
+              autoComplete="username"
+              required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)]
+                         bg-[var(--background)] text-[var(--foreground)]
+                         placeholder:text-[var(--muted-foreground)]
+                         focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent
+                         transition-shadow text-sm"
+              placeholder="you@example.com"
+            />
+          </div>
+
+          {/* 密码 */}
+          <div>
+            <label
+              htmlFor="password"
+              className="block text-sm font-medium text-[var(--foreground)] mb-1.5"
+            >
+              {t("Password")}
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)]
+                         bg-[var(--background)] text-[var(--foreground)]
+                         placeholder:text-[var(--muted-foreground)]
+                         focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent
+                         transition-shadow text-sm"
+              placeholder="••••••••"
+            />
+          </div>
+
+          {/* 错误信息 */}
+          {error && (
+            <p className="text-sm text-red-500 bg-red-500/10 rounded-lg px-3 py-2">
+              {error}
+            </p>
+          )}
+
+          {/* 提交 */}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 px-4 rounded-lg font-medium text-sm
+                       bg-[var(--primary)] text-[var(--primary-foreground)]
+                       hover:opacity-90 active:opacity-80
+                       disabled:opacity-50 disabled:cursor-not-allowed
+                       transition-opacity"
+          >
+            {loading ? t("Signing in…") : t("Sign in")}
+          </button>
+        </form>
+      </div>
+
+      <p className="mt-6 text-center text-sm text-[var(--muted-foreground)]">
+        {t("Don't have an account?")}{" "}
+        <Link
+          href="/register"
+          className="text-[var(--primary)] hover:underline font-medium"
+        >
+          {t("Create one")}
+        </Link>
+      </p>
+
+      <p className="mt-3 text-center text-xs text-[var(--muted-foreground)]">
+        {t("Lore · Agent-Native Learning")}
+      </p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  const { t } = useTranslation();
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full max-w-sm text-center text-sm text-[var(--muted-foreground)]">
+          {t("Loading sign in...")}
+        </div>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
   );
 }
