@@ -57,8 +57,12 @@ async def retrieve(
     query: str,
     k: int = 4,
     workspace_id: str | None = None,
+    doc_ids: list[str] | None = None,
 ) -> list[Hit]:
-    """Embed the query and return the top-k matching chunks as Hits."""
+    """Embed the query and return the top-k matching chunks as Hits.
+
+    doc_ids 非空时只在这些文档里检索(资源选择器限定范围,仍 filter-before-top-k)。
+    """
     if not query.strip():
         return []
     (query_vector,) = await embedder.embed([query])
@@ -69,5 +73,10 @@ async def retrieve(
             score=round(score, 4),
             snippet=chunk.text[:_SNIPPET_MAX_CHARS],
         )
-        for chunk, score in store.search(query_vector, k, workspace_id=workspace_id)
+        for chunk, score in store.search(
+            query_vector,
+            k,
+            workspace_id=workspace_id,
+            doc_ids=frozenset(doc_ids) if doc_ids else None,
+        )
     ]

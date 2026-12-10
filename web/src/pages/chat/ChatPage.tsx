@@ -14,12 +14,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  FileDown,
   Loader2,
+  MessageSquareQuote,
   MoreHorizontal,
   NotebookPen,
   Pencil,
   PenLine,
   RefreshCw,
+  RotateCcw,
   Square,
   Trash2,
   X,
@@ -31,18 +34,25 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   chatStream,
   deleteConversation,
   deleteMessage,
   editMessage,
+  getChatMeta,
   getConversationMessages,
   getSuggestions,
   renameConversation,
 } from "./api";
 import MessageMarkdown from "./MessageMarkdown";
 import SaveToNotebookModal from "./SaveToNotebookModal";
+import ComposerTray, { type AgentKind } from "./ComposerTray";
 import { useChatRuntime } from "@/context/chat-runtime";
-import type { ChatRequest, Citation } from "../../contracts";
+import type { ChatMeta, ChatRequest, Citation } from "../../contracts";
 
 interface ToolStep {
   name: string;
@@ -181,15 +191,30 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [useRag, setUseRag] = useState(false);
+  const [agentMode, setAgentMode] = useState<AgentKind>("chat");
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
+  const [chatMeta, setChatMeta] = useState<ChatMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [streamStartedAt, setStreamStartedAt] = useState(() => Date.now());
   const [editing, setEditing] = useState<{ dbId: string; draft: string } | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestionsStale, setSuggestionsStale] = useState(false);
   const [savingMessage, setSavingMessage] = useState<ChatMessage | null>(null);
+  const [queued, setQueued] = useState<string[]>([]); // 流式期间排队的待发消息
+  const [stopped, setStopped] = useState(false); // 本轮被人为停止(可继续生成)
   const [turn, setTurn] = useState(0); // 当前轮索引(按滚动口位置推算)
+  const [selectionBar, setSelectionBar] = useState<{
+    x: number;
+    y: number;
+    text: string;
+  } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const activeIdRef = useRef<string | null>(activeId);
+  const queuedRef = useRef<string[]>([]);
+  const useRagRef = useRef(useRag);
+  const agentModeRef = useRef<AgentKind>(agentMode);
   const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -202,6 +227,8 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
   const conversation = runtime.conversations?.find((row) => row.id === activeId) ?? null;
   const streaming = runtime.streaming;
   const setStreaming = runtime.setStreaming;
+  useRagRef.current = useRag;
+  agentModeRef.current = agentMode;
 
   const stopDrain = useCallback(() => {
     if (drainRef.current !== null) {
@@ -224,10 +251,15 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
 
   // 活跃会话切换:加载消息;null = 新对话草稿(清空视图)
   useEffect(() => {
+    activeIdRef.current = activeId;
     let cancelled = false;
     setError(null);
     setEditing(null);
     setTurn(0);
+    setStopped(false);
+    queuedRef.current = [];
+    setQueued([]);
+    setSelectionBar(null);
     turnRefs.current.clear();
     followRef.current = true;
     if (!activeId) {
@@ -261,7 +293,10 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
     let cancelled = false;
     getSuggestions(workspaceId)
       .then((items) => {
-        if (!cancelled) setSuggestions(items);
+        if (!cancelled) {
+          setSuggestions(items);
+          setSuggestionsStale(false);
+        }
       })
       .catch(() => {
         if (!cancelled) setSuggestions([]);
@@ -270,6 +305,37 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
       cancelled = true;
     };
   }, [workspaceId]);
+
+  const refreshSuggestions = () => {
+    setSuggestionsStale(true);
+    getSuggestions(workspaceId)
+      .then((items) => {
+        setSuggestions(items);
+        setSuggestionsStale(false);
+      })
+      .catch(() => setSuggestionsStale(false));
+  };
+
+  // Composer 工具菜单数据源(当前模型 + 可用模式)
+  useEffect(() => {
+    let alive = true;
+    getChatMeta(workspaceId)
+      .then((meta) => {
+        if (alive) setChatMeta(meta);
+      })
+      .catch(() => {
+        if (alive) setChatMeta(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [workspaceId]);
+
+  // 选中资源时自动开启知识检索(资源选择器限定范围)
+  const pickDocIds = (ids: string[]) => {
+    setSelectedDocIds(ids);
+    if (ids.length > 0) setUseRag(true);
+  };
 
   // 自动跟随:钉底时内容变化(流式 delta/图片沉降/composer 增高)贴底;
   // 滚回距底 <80px 恢复跟随
@@ -303,6 +369,77 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
     }
     setTurn((prev) => (prev === current ? prev : current));
   }, [turnAnchors]);
+
+  // 轮导航键盘:Alt+←/→ 上一轮/下一轮(DT TurnNavigator 同款)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || turnAnchors.length === 0) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT")) return;
+      e.preventDefault();
+      const delta = e.key === "ArrowLeft" ? -1 : 1;
+      jumpToTurn(Math.min(Math.max(turn + delta, 0), turnAnchors.length - 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [turn, turnAnchors]);
+
+  // 选中文本浮动条:在助手消息正文内选中文字 → 引用/复制(DT SelectionActions 简版)
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !scrollRef.current) {
+        return;
+      }
+      const anchor = sel.anchorNode;
+      if (!anchor || !scrollRef.current.contains(anchor)) {
+        setSelectionBar(null);
+        return;
+      }
+      const host = (anchor instanceof Element ? anchor : anchor.parentElement)?.closest("[data-md-body]");
+      if (!host) {
+        setSelectionBar(null);
+        return;
+      }
+      const text = sel.toString().trim();
+      if (!text) return;
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      setSelectionBar({ x: rect.left + rect.width / 2, y: rect.top - 8, text: text.slice(0, 2000) });
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => document.removeEventListener("selectionchange", onSelectionChange);
+  }, []);
+
+  const quoteSelection = () => {
+    if (!selectionBar) return;
+    const quoted = selectionBar.text
+      .split("\n")
+      .map((line) => `> ${line}`)
+      .join("\n");
+    setInput((prev) => (prev ? `${prev}\n\n${quoted}\n\n` : `${quoted}\n\n`));
+    setSelectionBar(null);
+    window.getSelection()?.removeAllRanges();
+    requestAnimationFrame(() => {
+      autoGrow();
+      textareaRef.current?.focus();
+    });
+  };
+
+  /** 会话导出 Markdown:全部消息按角色拼为 Markdown 并下载(DT exportMarkdown 同款,仅前端) */
+  function exportConversation() {
+    const lines: string[] = [`# ${conversation?.title ?? t("chat.new_conversation")}`, ""];
+    for (const m of messages) {
+      lines.push(m.role === "user" ? `## 🧑 ${t("chat.role_user")}` : `## 🤖 ${t("chat.role_assistant")}`, "", m.content, "");
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(conversation?.title || "chat").replace(/[\\/:*?"<>|]/g, "_").slice(0, 60)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   const jumpToTurn = (index: number) => {
     const anchor = turnAnchors[index];
@@ -399,14 +536,36 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
         },
         controller.signal,
       );
+      setStopped(false);
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        // 人为停止:标记本轮,可一键继续生成
+        setStopped(true);
+      } else {
         setError(e instanceof Error ? e.message : String(e));
       }
     } finally {
       abortRef.current = null;
       setStreaming(false);
       runtime.bumpRefresh();
+      // 流式期间排队的消息按顺序补发(参照 DT queueWhileStreaming)
+      if (queuedRef.current.length > 0) {
+        const [next, ...rest] = queuedRef.current;
+        queuedRef.current = rest;
+        setQueued(rest);
+        const cid = activeIdRef.current;
+        setMessages((prev) => [
+          ...prev,
+          { id: newId(), role: "user", content: next, tools: [], citations: [] },
+        ]);
+        void runAssistantStream({
+          message: next,
+          conversation_id: cid,
+          use_rag: useRagRef.current,
+          regenerate: false,
+          agent: agentModeRef.current,
+        });
+      }
     }
   }
 
@@ -426,7 +585,16 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
 
   async function send() {
     const text = input.trim();
-    if (!text || streaming) return;
+    if (!text) return;
+    // 流式期间发送 = 排队,流结束自动补发(DT queueWhileStreaming 同款)
+    if (streaming) {
+      queuedRef.current = [...queuedRef.current, text];
+      setQueued(queuedRef.current);
+      setInput("");
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
+      return;
+    }
+    setStopped(false);
     flushPending(); // 上轮打字缓冲先落回旧助手消息,再追加新 user 消息
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
@@ -440,10 +608,12 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
       conversation_id: activeId,
       use_rag: useRag,
       regenerate: false,
+      doc_ids: selectedDocIds.length > 0 ? selectedDocIds : null,
+      agent: agentMode,
     });
   }
 
-  // regenerate 流:服务端跳过 RAG 且忽略 message,故两处都按 false/"" 传
+  // regenerate 流:服务端跳过 RAG 且忽略 message,故 RAG/资源/模式仅传模式本身
   async function regenerateTail() {
     if (!activeId || streaming) return;
     await runAssistantStream({
@@ -451,6 +621,7 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
       conversation_id: activeId,
       use_rag: false,
       regenerate: true,
+      agent: agentMode,
     });
   }
 
@@ -622,6 +793,9 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
                 >
                   <Pencil size={14} /> {t("sidebar.rename")}
                 </DropdownMenuItem>
+                <DropdownMenuItem disabled={messages.length === 0} onClick={exportConversation}>
+                  <FileDown size={14} /> {t("chat.export_markdown")}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
                   onClick={() => void handleDelete()}
@@ -672,17 +846,30 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
               <div className="flex min-h-[46vh] flex-col items-center justify-center gap-5 text-muted-foreground">
                 <div>{t("chat.empty")}</div>
                 {suggestions.length > 0 && (
-                  <div className="flex max-w-[640px] flex-wrap justify-center gap-2">
-                    {suggestions.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => pickSuggestion(s)}
-                        className="max-w-full truncate rounded-full border bg-background px-3.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {s}
-                      </button>
-                    ))}
+                  <div className="flex max-w-[640px] flex-col items-center gap-2">
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {suggestions.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => pickSuggestion(s)}
+                          className="max-w-full truncate rounded-full border bg-background px-3.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={refreshSuggestions}
+                      disabled={suggestionsStale}
+                      aria-label={t("chat.suggestions_refresh")}
+                      title={t("chat.suggestions_refresh")}
+                      className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground/70 transition-colors hover:bg-muted/55 hover:text-foreground disabled:opacity-50"
+                    >
+                      <RefreshCw size={11} className={suggestionsStale ? "animate-spin" : ""} />
+                      {t("chat.suggestions_refresh")}
+                    </button>
                   </div>
                 )}
               </div>
@@ -767,19 +954,59 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
                     streaming={streaming && m === messages[messages.length - 1]}
                     startedAt={streamStartedAt}
                   />
-                  <div role="article" aria-live="polite" aria-atomic="false" dir="auto" className="break-words">
-                    <MessageMarkdown content={m.content} />
+                  <div
+                    role="article"
+                    aria-live="polite"
+                    aria-atomic="false"
+                    dir="auto"
+                    data-md-body
+                    className="break-words"
+                  >
+                    <MessageMarkdown
+                      content={m.content}
+                      streaming={streaming && m === messages[messages.length - 1]}
+                    />
                   </div>
+                  {/* 人为停止横幅:本轮已停止,可继续生成 */}
+                  {stopped &&
+                    !streaming &&
+                    m === messages[messages.length - 1] &&
+                    m.role === "assistant" && (
+                      <div className="mt-2 flex items-center gap-2 rounded-lg border border-dashed px-2.5 py-1.5 text-xs text-muted-foreground">
+                        <span>{t("chat.stopped")}</span>
+                        {activeId && (
+                          <button
+                            type="button"
+                            onClick={() => void regenerateTail()}
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-foreground transition-colors hover:bg-muted/55"
+                          >
+                            <RotateCcw size={12} /> {t("chat.continue")}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   {m.citations.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {m.citations.map((c, i) => (
-                        <span
-                          key={i}
-                          title={c.snippet}
-                          className="cursor-help rounded-full border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          {c.filename} · {c.score.toFixed(2)}
-                        </span>
+                        <Popover key={i}>
+                          <PopoverTrigger asChild>
+                            <button
+                              type="button"
+                              className="max-w-[280px] truncate rounded-full border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            >
+                              {i + 1}. {c.filename} · {c.score.toFixed(2)}
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent align="start" className="w-96">
+                            <div className="text-[13px] font-medium">{c.filename}</div>
+                            <div className="mt-0.5 text-[11px] text-muted-foreground">
+                              {t("chat.citation_score", { score: c.score.toFixed(2) })}
+                            </div>
+                            <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap border-l-2 pl-2.5 text-[13px] leading-relaxed text-muted-foreground">
+                              {c.snippet}
+                            </p>
+                          </PopoverContent>
+                        </Popover>
                       ))}
                     </div>
                   )}
@@ -860,6 +1087,33 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
         {/* Composer:钉底,rounded-[26px] 表面;单按钮状态机 */}
         <div className="relative shrink-0">
           <div className="mx-auto w-full max-w-[960px] px-6 pb-7 pt-1">
+            {/* 流式期间排队的待发消息(流结束自动补发) */}
+            {queued.length > 0 && (
+              <div className="mb-2 flex flex-col gap-1">
+                {queued.map((text, i) => (
+                  <div
+                    key={`${i}-${text.slice(0, 16)}`}
+                    className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-1.5 text-[13px] text-muted-foreground"
+                  >
+                    <span className="min-w-0 flex-1 truncate" dir="auto">
+                      {text}
+                    </span>
+                    <span className="shrink-0 text-[11px] opacity-70">{t("chat.queued")}</span>
+                    <button
+                      type="button"
+                      aria-label={t("chat.queued_remove")}
+                      onClick={() => {
+                        queuedRef.current = queuedRef.current.filter((_, j) => j !== i);
+                        setQueued(queuedRef.current);
+                      }}
+                      className="shrink-0 rounded-md p-0.5 transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -890,15 +1144,19 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
                 />
               </div>
               <div className="flex flex-wrap items-center justify-end gap-1 px-3 pb-2 pt-0.5">
-                <label className="mr-auto flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/55">
-                  <input
-                    type="checkbox"
-                    checked={useRag}
-                    onChange={(e) => setUseRag(e.target.checked)}
-                    className="accent-primary"
+                {/* 工具托盘:模式/模型/技能/链接器/资源(DT ComposerTray 同位) */}
+                <div className="mr-auto min-w-0">
+                  <ComposerTray
+                    workspaceId={workspaceId}
+                    agentMode={agentMode}
+                    onAgentMode={setAgentMode}
+                    useRag={useRag}
+                    onUseRag={setUseRag}
+                    selectedDocIds={selectedDocIds}
+                    onSelectedDocIds={pickDocIds}
+                    meta={chatMeta}
                   />
-                  {t("chat.use_rag")}
-                </label>
+                </div>
                 {sendState === "streaming" ? (
                   <button
                     type="button"
@@ -938,6 +1196,46 @@ export default function ChatPage({ workspaceId }: { workspaceId: string }) {
           messageId={savingMessage.dbId ?? null}
           onClose={() => setSavingMessage(null)}
         />
+      )}
+
+      {/* 选中文本浮动条:引用到输入框 / 复制(DT SelectionActions 简版) */}
+      {selectionBar && (
+        <div
+          role="toolbar"
+          aria-label={t("chat.selection_actions")}
+          style={{ left: selectionBar.x, top: selectionBar.y }}
+          className="fixed z-40 flex -translate-x-1/2 -translate-y-full items-center gap-0.5 rounded-xl border bg-background p-1 shadow-md"
+        >
+          <button
+            type="button"
+            onClick={quoteSelection}
+            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground"
+          >
+            <MessageSquareQuote size={13} /> {t("chat.selection_quote")}
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(selectionBar.text);
+              } catch {
+                // 剪贴板不可用时静默
+              }
+              setSelectionBar(null);
+            }}
+            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground"
+          >
+            <Copy size={13} /> {t("chat.copy")}
+          </button>
+          <button
+            type="button"
+            aria-label={t("chat.edit_cancel")}
+            onClick={() => setSelectionBar(null)}
+            className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground"
+          >
+            <X size={12} />
+          </button>
+        </div>
       )}
     </div>
   );

@@ -22,6 +22,24 @@ export interface ChatRequest {
   conversation_id: string | null;
   use_rag: boolean;
   regenerate: boolean;
+  /** 资源选择器:限定检索范围的文档 id(空 = 全库检索) */
+  doc_ids?: string[] | null;
+  /** 模式菜单:agent kind(chat=标准对话, research=深度研究) */
+  agent?: string;
+}
+
+/** Composer 模式菜单选项(GET .../chat/meta) */
+export interface AgentModeInfo {
+  id: string;
+  label?: string | null;
+}
+
+/** GET .../chat/meta:composer 工具菜单数据源 */
+export interface ChatMeta {
+  model: string;
+  modes: AgentModeInfo[];
+  skills: string[];
+  connectors: string[];
 }
 
 /** PATCH .../messages/{mid} 请求体（编辑后触发重新生成） */
@@ -305,4 +323,6 @@ export interface PracticeSummary {
   total: number;
   due: number;
   mistakes: number;
+  /** 最新一次作答为「再来」的题 id(错题列表过滤用) */
+  mistake_ids: string[];
 }

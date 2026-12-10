@@ -8,6 +8,8 @@ from lore.api.contracts.calendar import (
     CalendarEventUpdate,
 )
 from lore.api.contracts.chat import (
+    AgentMode,
+    ChatMeta,
     ChatRequest,
     ConversationInfo,
     ConversationList,
@@ -53,6 +55,8 @@ __all__ = [
     "CalendarEventInfo",
     "CalendarEventList",
     "CalendarEventUpdate",
+    "AgentMode",
+    "ChatMeta",
     "ChatRequest",
     "ConversationInfo",
     "ConversationList",

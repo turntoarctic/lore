@@ -1,6 +1,7 @@
 """Chat endpoints, scoped under /api/workspaces/{wid}:
 
 - POST  .../chat — SSE stream of token/tool_call/tool_result/citations/done/error
+- GET   .../chat/meta — composer tray data source (model + agent modes)
 - GET   .../chat/suggestions — starter suggestions from settings
 - GET   .../conversations — history picker list (latest first, bounded)
 - GET   .../conversations/{cid}/messages — restore one conversation (oldest first)
@@ -16,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from lore.api.contracts import (
+    ChatMeta,
     ChatRequest,
     ConversationInfo,
     ConversationList,
@@ -60,6 +62,8 @@ async def chat(
                 conversation_id=body.conversation_id,
                 use_rag=body.use_rag,
                 regenerate=body.regenerate,
+                doc_ids=body.doc_ids,
+                agent_kind=body.agent,
             ):
                 yield sse(event)
         except Exception as exc:  # noqa: BLE001 - errors become SSE events, never a broken connection
@@ -67,6 +71,21 @@ async def chat(
             yield sse({"type": "error", "detail": detail})
 
     return StreamingResponse(event_source(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+@router.get("/workspaces/{wid}/chat/meta")
+async def chat_meta(
+    request: Request, workspace: Workspace = Depends(get_workspace_or_404)
+) -> ChatMeta:
+    """Composer 工具菜单的数据源:当前模型名 + 可用 agent 模式。
+    技能与链接器没有对应后端实现,如实返回空列表(前端显示空态)。"""
+    settings = request.app.state.settings
+    return ChatMeta(
+        model=settings.llm_model,
+        modes=[AgentMode(id="chat"), AgentMode(id="research")],
+        skills=[],
+        connectors=[],
+    )
 
 
 @router.get("/workspaces/{wid}/chat/suggestions")

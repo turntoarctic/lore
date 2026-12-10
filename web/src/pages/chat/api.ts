@@ -1,5 +1,6 @@
 /** Chat 页面 API:SSE 流式对话 + 历史会话(均挂在 /api/workspaces/{wid} 下)。 */
 import type {
+  ChatMeta,
   ChatRequest,
   ChatStreamHandlers,
   ConversationInfo,
@@ -21,6 +22,14 @@ export function chatStream(
   signal: AbortSignal,
 ): Promise<void> {
   return streamSse(`/workspaces/${encodeURIComponent(workspaceId)}/chat`, body, handlers, signal);
+}
+
+/** Composer 工具菜单数据源:当前模型 + 可用模式 */
+export async function getChatMeta(workspaceId: string): Promise<ChatMeta> {
+  const res = await fetch(`${BASE}/workspaces/${encodeURIComponent(workspaceId)}/chat/meta`, {
+    headers: authHeaders(),
+  });
+  return check<ChatMeta>(res);
 }
 
 /** 历史会话列表(最新在前,有界) */

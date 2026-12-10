@@ -43,12 +43,17 @@ class Chunk:
 class VectorStore(Protocol):
     def add(self, chunks: list[Chunk]) -> None: ...
     def search(
-        self, vector: list[float], k: int = 4, workspace_id: str | None = None
+        self,
+        vector: list[float],
+        k: int = 4,
+        workspace_id: str | None = None,
+        doc_ids: frozenset[str] | None = None,
     ) -> list[tuple[Chunk, float]]:
         """Return up to k (chunk, cosine-score) pairs, best first.
 
         workspace_id=None searches all chunks (backward compat); a value must
         filter BEFORE ranking so top-k never crowds out in-workspace matches.
+        doc_ids 同理:资源选择器限定检索范围时,先按文档过滤再取 top-k。
         """
         ...
     def remove_document(self, doc_id: str) -> None: ...

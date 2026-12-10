@@ -32,11 +32,15 @@ async def stream_chat(
     conversation_id: str | None,
     use_rag: bool,
     regenerate: bool = False,
+    doc_ids: list[str] | None = None,
+    agent_kind: str = "chat",
 ) -> AsyncIterator[dict[str, Any]]:
     """Yield SSE-ready event dicts; the route only serializes them.
 
     regenerate=True:不落新用户消息、忽略 message,以既有历史续写
     (conversation_id 必填且必须属于该区,否则报错);不截断任何消息。
+    doc_ids 非空时 RAG 检索限定在这些文档内(资源选择器)。
+    agent_kind 选 agent(chat/research),未知 kind 由 runner 报错 → SSE error。
     """
     async with session_factory() as session:
         if regenerate:
@@ -48,7 +52,7 @@ async def stream_chat(
                 session, conversation_id, workspace_id, message
             )
         agent: Agent = build_agent(
-            "chat",
+            agent_kind,
             provider=provider,
             store=store,
             embedder=embedder,
@@ -70,7 +74,14 @@ async def stream_chat(
         system = agent.system_prompt
         # regenerate 无 message 文本可检索,RAG 分支跳过
         if use_rag and not regenerate:
-            hits = await retrieve(store, embedder, message, settings.vector_top_k, workspace_id=conversation.workspace_id)
+            hits = await retrieve(
+                store,
+                embedder,
+                message,
+                settings.vector_top_k,
+                workspace_id=conversation.workspace_id,
+                doc_ids=doc_ids,
+            )
             yield {
                 "type": "citations",
                 "sources": [

@@ -36,13 +36,19 @@ class InMemoryVectorStore:
             self._chunks[chunk.id] = chunk
 
     def search(
-        self, vector: list[float], k: int = 4, workspace_id: str | None = None
+        self,
+        vector: list[float],
+        k: int = 4,
+        workspace_id: str | None = None,
+        doc_ids: frozenset[str] | None = None,
     ) -> list[tuple[Chunk, float]]:
-        # filter-before-topk: 先按 workspace 过滤再排序取前 k，否则本区命中
-        # 会被全库 top-k 挤掉。workspace_id=None 表示不过滤（向后兼容）。
+        # filter-before-topk: 先按 workspace/文档过滤再排序取前 k，否则本区
+        # 命中会被全库 top-k 挤掉。None 表示不过滤（向后兼容）。
         chunks = self._chunks.values()
         if workspace_id is not None:
             chunks = [c for c in chunks if c.workspace_id == workspace_id]
+        if doc_ids is not None:
+            chunks = [c for c in chunks if c.doc_id in doc_ids]
         scored = sorted(
             ((chunk, _cosine(vector, chunk.vector)) for chunk in chunks),
             key=lambda pair: pair[1],
